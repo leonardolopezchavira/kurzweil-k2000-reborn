@@ -5,6 +5,7 @@
 #include <string>
 
 #include "check.h"
+#include "app/engine.h"
 #include "app/image.h"
 #include "k2_firmware.h"
 
@@ -419,4 +420,162 @@ TEST(fw387_scsi_missing_sectors) {  // the directory is there, the file is not
     s.run(1000);
     s.press(Button::Program);
     CHECK(s.wait("ProgramMode", 10));
+}
+
+namespace {
+
+// NEWFILE.KRZ: a second of a sine as sample 200, on every key of keymap 200, played by program 200, a
+// copy of the ROM's Default Program.
+std::vector<uint8_t> sampleFile(int words = 40000, double period = 100) {
+    using Bytes = std::vector<uint8_t>;
+    const auto put = [](Bytes& b, std::initializer_list<int> v) { for (int x : v) b.push_back(uint8_t(x >> 8)), b.push_back(uint8_t(x)); };
+    Bytes file{'P', 'R', 'A', 'M'};
+    file.resize(32);
+    file[19] = 0xD0;
+    file[20] = 3;
+    file[21] = 0x10;
+    const auto object = [&](const Bytes& o) {
+        const int size = int(o.size() + 4 + 3) & ~3;
+        put(file, {-size >> 16, -size});
+        file.insert(file.end(), o.begin(), o.end());
+        file.resize(file.size() + size_t(size) - 4 - o.size());
+    };
+    const auto head = [&](int type, const char* name, int body) {  // type and ID, size, offset of the body, name
+        Bytes o;
+        const std::string n(name);
+        const int field = int(n.size() + 2) / 2 * 2;
+        put(o, {type << 10 | 200, 6 + field + body, 2 + field});
+        for (size_t i = 0; i < size_t(field); ++i) o.push_back(i < n.size() ? uint8_t(n[i]) : 0);
+        return o;
+    };
+    const int last = words - 1;
+    Bytes o = head(38, "TESTSINE", 68);
+    put(o, {1, 0, 8, 0, 0, 0, 0x4570, 0, 0x1B74, 0, 0, 0, 0, 0, 0, 0, last >> 16, last, 8, 18, 0, 0x5795, -1, 1, 0, 0, -0x640, 0, -1, 1, 0, 0, -0x640, 0});
+    object(o);
+    o = head(37, "TESTMAP", 156);
+    put(o, {200, 1, 0, 100, 127, 1, 16, 14, 12, 10, 8, 6, 4, 2});
+    for (int i = 0; i < 64; ++i) put(o, {0x0101});
+    object(o);
+    const k2::Roms roms = loadRoms(K2_ROM_DIR);
+    Bytes setup;
+    for (size_t i = 0; i < roms.setupHi.size(); ++i) setup.push_back(roms.setupHi[i]), setup.push_back(roms.setupLo[i]);
+    const std::string name = "Default Program";
+    const auto at = std::search(setup.begin(), setup.end(), name.begin(), name.end()) - 6;
+    o.assign(at, at + (at[2] << 8 | at[3]));
+    o[1] = 200;
+    const Bytes keymapPage{0x40, 0x7F, 0, 0, 0x2B};
+    std::search(o.begin(), o.end(), keymapPage.begin(), keymapPage.end())[13] = 200;
+    object(o);
+    file.resize(file.size() + 4);
+    for (int i = 0; i < 4; ++i) file[size_t(4 + i)] = uint8_t(file.size() >> (24 - 8 * i));
+    for (int i = 0; i < words; ++i) put(file, {int(std::lround(12000 * std::sin(i * 6.283185307179586 / period)))});
+    return file;
+}
+
+std::vector<std::array<double, 8>> note(k2::Machine& m, int key, int frames) {
+    const uint8_t on[] = {0x90, uint8_t(key), 100};
+    m.midi(on, 3);
+    std::vector<std::array<double, 8>> x(static_cast<size_t>(frames));
+    m.render(reinterpret_cast<double(*)[8]>(x.data()), frames);
+    return x;
+}
+
+double loudest(const std::vector<std::array<double, 8>>& x) {
+    double peak = 0;
+    for (const auto& f : x)
+        for (double v : f) peak = std::max(peak, std::fabs(v));
+    return peak;
+}
+
+void loadSamples(Studio& s, const std::vector<uint8_t>& file) {
+    std::string err;
+    s.insert(k2::Drive::Scsi0, k2::app::dosDisk({{"NEWFILE.KRZ", file}}, 0, err));
+    toScsi(s, 0);
+    load(s);
+    s.press(Button::Program);
+    CHECK(s.wait("200*Default Program", 5));
+    for (Button b : {Button::Digit2, Button::Digit0, Button::Digit0, Button::Enter}) s.press(b);
+    s.run(500);
+}
+
+}  // namespace
+
+// The real K2000 forgets its samples when it is switched off, but not at a soft reset. Here they are saved and put back first.
+TEST(fw387_samples_survive) {
+    Studio s;
+    if (!s.m) return;
+    loadSamples(s, sampleFile());
+    const auto ram = s.m->ram();
+    const std::vector<int16_t> samples = s.m->samples();
+    std::printf("  %d words kept\n", int(samples.size()));
+    CHECK(samples.size() >= 40000 && samples.size() < 50000);
+    const double before = loudest(note(*s.m, 60, 24000));
+    CHECK(before > .1);
+
+    std::string err;
+    const k2::Roms roms = loadRoms(K2_ROM_DIR, "3.87C");
+    auto a = k2::app::Engine::create(roms, ram, samples, err);
+    CHECK(a->machine().samples() == samples);
+    auto b = k2::app::Engine::create(roms, a->ram(), a->samples(), err);
+    const auto first = note(a->machine(), 60, 24000), second = note(b->machine(), 60, 24000);
+    CHECK(std::fabs(loudest(first) - before) < .02 * before);
+    double apart = 1;  // the same but for the moment of the OS's clock tick, 20 ms at most
+    for (int lag = -960; lag <= 960 && apart > 1e-6; ++lag) {
+        double d = 0;
+        for (int i = 2000; i < 22000 && d < 1e-6; ++i) d = std::max(d, std::fabs(first[size_t(i)][0] - second[size_t(i + lag)][0]));
+        apart = std::min(apart, d);
+    }
+    CHECK(apart <= 1e-6);
+    auto none = k2::app::Engine::create(roms, ram, {}, err);
+    CHECK(none->samples().size() <= 2);  // the OS writes two words to see whether there is RAM
+    CHECK(loudest(note(none->machine(), 60, 24000)) < 1e-4);
+}
+
+// Notes sound from sample RAM while the OS loads over it, deletes the samples, or loses the disk.
+TEST(fw387_samples_while_playing) {
+    Studio s;
+    if (!s.m) return;
+    loadSamples(s, sampleFile());
+    double peak = 0;
+    const auto play = [&](int ms) {
+        for (int i = 0; i < ms; ++i) {
+            if (i % 250 == 0) {
+                const uint8_t notes[] = {0x90, uint8_t(48 + i / 250 % 24), uint8_t(i / 250 % 2 ? 100 : 0), 0x90, uint8_t(72 - i / 250 % 24), 100};
+                s.m->midi(notes, 6);
+            }
+            double block[48][8];
+            s.m->render(block, 48);
+            for (auto& f : block)
+                for (double v : f) peak = std::isfinite(v) ? std::max(peak, std::fabs(v)) : 1e9;
+            for (int d = 0; d < 3; ++d) s.disks[d].serve(s.m->port(k2::Drive(d)));
+        }
+    };
+    const auto tap = [&](Button b, int ms) {
+        s.m->scanner.button(uint8_t(b), true);
+        play(100);
+        s.m->scanner.button(uint8_t(b), false);
+        play(ms);
+    };
+    std::string err;
+    s.insert(k2::Drive::Scsi0, k2::app::dosDisk({{"NEWFILE.KRZ", sampleFile(400000, 73)}}, 0, err));
+    play(500);
+    tap(Button::Disk, 2000);
+    tap(Button::Soft2, 3000);
+    tap(Button::Soft5, 700);  // the file
+    tap(Button::Soft5, 700);  // 200...299
+    tap(Button::Soft5, 3000);  // Fill: replaces what plays
+    CHECK(s.wait("DiskMode", 20));
+    tap(Button::Soft2, 3000);
+    tap(Button::Soft5, 700);
+    tap(Button::Soft5, 700);
+    tap(Button::Soft5, 300);
+    s.insert(k2::Drive::Scsi0, {});  // gone in the middle of the load
+    s.disks[1].medium = {};
+    s.m->insert(k2::Drive::Scsi0, {});
+    play(5000);
+    CHECK(shows(*s.m, "Problem reading file"));
+    tap(Button::Soft6, 1000);
+    tap(Button::Program, 1000);
+    CHECK(s.wait("ProgramMode", 20));
+    CHECK(peak > .1 && peak < 24);
 }

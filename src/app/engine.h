@@ -32,10 +32,11 @@ class Engine {
 public:
     static std::vector<uint8_t> factoryRam(const Roms& roms, std::string& err);  // memory after a hard reset; takes about 4 s
     // Powers on and runs until the program page shows, at most 10 s of machine time, then half a second more.
-    static std::unique_ptr<Engine> create(const Roms& roms, const std::vector<uint8_t>& ram, std::string& err);
+    static std::unique_ptr<Engine> create(const Roms& roms, const std::vector<uint8_t>& ram, const std::vector<int16_t>& samples, std::string& err);
     void prepare(double rate);  // before the first render(), and with the audio stopped; the machine goes on where it was
     static int latency(double rate);  // host frames from a note to its sound, beyond the machine's own time
     std::vector<uint8_t> ram() const { return machine_->ram(); }  // not during render()
+    std::vector<int16_t> samples() const { return machine_->samples(); }  // the user's; not during render()
     Machine& machine() { return *machine_; }                      // for tests
 
     // Any one thread:

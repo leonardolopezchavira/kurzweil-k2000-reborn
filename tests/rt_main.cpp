@@ -86,7 +86,7 @@ TEST(rt_counter_counts) {
 TEST(rt_render_does_not_allocate) {
     using k2::app::PanelEvent;
     std::string err;
-    auto e = k2::app::Engine::create(loadRoms(K2_ROM_DIR), savedRam(), err);
+    auto e = k2::app::Engine::create(loadRoms(K2_ROM_DIR), savedRam(), {}, err);
     if (!e) return std::printf("  skip: %s\n", err.c_str()), void();
     e->prepare(44100);
     std::vector<float> audio(10 * 480);

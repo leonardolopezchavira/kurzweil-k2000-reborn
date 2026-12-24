@@ -213,7 +213,7 @@ void K2Processor::start(Bytes ram, Bytes factory) {
         return;
     }
     std::string err;
-    auto fresh = k2::app::Engine::create(roms, ram, err);
+    auto fresh = k2::app::Engine::create(roms, ram, {}, err);
     if (!fresh) {
         message_ = juce::String(err);
         return;

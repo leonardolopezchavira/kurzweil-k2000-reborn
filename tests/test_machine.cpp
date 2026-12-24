@@ -136,24 +136,24 @@ TEST(machine_sample_ram) {
     r.pcm[1][0] = 0x21;
     auto m = k2::Machine::create(r, err);
     m->powerOn();
-    const int16_t* ram = m->samples();
+    const auto ram = [&](size_t i) { return m->samples().at(i); };
     const auto bank = [&](int b) { m->write8(0x7E0001, uint8_t(0xE0 | b)); };
     const uint32_t before = m->sampleWrites();
     bank(8);
     m->write16(0x800000, 0x1234);
-    CHECK_EQ(ram[0], 0x1234);
+    CHECK_EQ(ram(0), 0x1234);
     CHECK_EQ(m->read16(0x800000), 0x1234);
     CHECK_EQ(m->read8(0x800001), 0x34);
     m->write8(0x800001, 0x99);
     m->write8(0x800002, 0x77);
-    CHECK_EQ(ram[0], 0x1299);
-    CHECK_EQ(ram[1], 0x7700);
+    CHECK_EQ(ram(0), 0x1299);
+    CHECK_EQ(ram(1), 0x7700);
     CHECK_EQ(m->sampleWrites() - before, 3u);
     bank(9);
     CHECK_EQ(m->read16(0x800000), 0);
     bank(15);
     m->write16(0xFFFBFE, 0x5678);
-    CHECK_EQ(ram[(32u << 20) - 0x201], 0x5678);
+    CHECK_EQ(ram((32u << 20) - 0x201), 0x5678);
     bank(4);  // the sample ROM
     CHECK_EQ(m->read16(0x800000), 0x4321);
     m->write16(0x800000, 0x1111);
@@ -161,6 +161,9 @@ TEST(machine_sample_ram) {
     bank(6);  // an expansion ROM, not fitted
     CHECK_EQ(m->read16(0x800000), 0xFFFF);
     CHECK_EQ(m->sampleWrites() - before, 4u);
+    CHECK(m->setSamples({1, 2, 0}));
+    CHECK(m->samples() == (std::vector<int16_t>{1, 2}));
+    CHECK(!m->setSamples(std::vector<int16_t>((32u << 20) + 1)));
 }
 
 TEST(machine_same_in_any_slices) {

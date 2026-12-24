@@ -100,6 +100,20 @@ bool Machine::setRam(const std::vector<uint8_t>& ram) {
     return true;
 }
 
+std::vector<int16_t> Machine::samples() const {
+    size_t used = sampleWrites() ? kSampleWords : given_;
+    while (used && !samples_[used - 1]) --used;
+    return {samples_.get(), samples_.get() + used};
+}
+
+bool Machine::setSamples(const std::vector<int16_t>& samples) {
+    if (samples.size() > kSampleWords) return false;
+    if (given_ || sampleWrites()) std::fill(samples_.get(), samples_.get() + kSampleWords, int16_t(0));
+    std::copy(samples.begin(), samples.end(), samples_.get());
+    given_ = samples.size();
+    return true;
+}
+
 std::vector<uint8_t> Machine::ram() const {
     std::vector<uint8_t> v = ram_;
     v.insert(v.end(), fx.ram().begin(), fx.ram().end());

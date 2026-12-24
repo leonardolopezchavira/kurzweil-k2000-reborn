@@ -53,7 +53,7 @@ using Bytes = std::vector<uint8_t>;
 
 std::unique_ptr<Engine> started(const Bytes& ram, double rate = 48000) {
     std::string err;
-    auto e = Engine::create(loadRoms(K2_ROM_DIR), ram, err);
+    auto e = Engine::create(loadRoms(K2_ROM_DIR), ram, {}, err);
     if (e) e->prepare(rate);
     else std::printf("  skip: %s\n", err.c_str());
     return e;
@@ -408,8 +408,8 @@ TEST(engine_first_start) {
     CHECK_EQ(ram.size(), savedRam().size());
     auto e = started(ram);
     CHECK(shows(e->machine(), "ProgramMode") && std::atoi(chosen(*e).c_str()) == 1);
-    CHECK(!Engine::create(loadRoms(K2_ROM_DIR), Bytes(100), err) && err.find("100 bytes") != std::string::npos);
-    CHECK(!Engine::create({}, ram, err) && err.find("eng_hi.bin") != std::string::npos);
+    CHECK(!Engine::create(loadRoms(K2_ROM_DIR), Bytes(100), {}, err) && err.find("100 bytes") != std::string::npos);
+    CHECK(!Engine::create({}, ram, {}, err) && err.find("eng_hi.bin") != std::string::npos);
 }
 
 TEST(rom_id) {

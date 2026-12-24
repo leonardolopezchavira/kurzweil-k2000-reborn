@@ -38,11 +38,15 @@ std::vector<uint8_t> Engine::factoryRam(const Roms& roms, std::string& err) {
     return m->ram();
 }
 
-std::unique_ptr<Engine> Engine::create(const Roms& roms, const std::vector<uint8_t>& ram, std::string& err) {
+std::unique_ptr<Engine> Engine::create(const Roms& roms, const std::vector<uint8_t>& ram, const std::vector<int16_t>& samples, std::string& err) {
     auto m = Machine::create(roms, err);
     if (!m) return nullptr;
     if (!m->setRam(ram)) {
         err = "memory of " + std::to_string(ram.size()) + " bytes, expected " + std::to_string(m->ram().size());
+        return nullptr;
+    }
+    if (!m->setSamples(samples)) {
+        err = "more samples than fit";
         return nullptr;
     }
     m->powerOn();
