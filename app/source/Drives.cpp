@@ -1,6 +1,7 @@
 #include "Drives.h"
 
 #ifndef _WIN32
+#include <cerrno>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <unistd.h>
@@ -22,7 +23,9 @@ uint32_t newId() {
 juce::File fileOfCue(const juce::File& cue) {
     for (const auto& line : juce::StringArray::fromLines(cue.loadFileAsString())) {
         if (!line.trimStart().startsWithIgnoreCase("FILE ")) continue;
-        const auto name = line.fromFirstOccurrenceOf("\"", false, false).upToLastOccurrenceOf("\"", false, false).replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
+        const auto named = line.containsChar('"') ? line.fromFirstOccurrenceOf("\"", false, false).upToLastOccurrenceOf("\"", false, false)
+                                                   : line.trim().substring(5).upToLastOccurrenceOf(" ", false, false).trim();  // the last word is the type
+        const auto name = named.replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
         for (const auto& f : cue.getParentDirectory().findChildFiles(juce::File::findFiles, false))
             if (f.getFileName().equalsIgnoreCase(name)) return f;
         return cue.getSiblingFile(name.isEmpty() ? "?" : name);
@@ -32,7 +35,7 @@ juce::File fileOfCue(const juce::File& cue) {
 
 }  // namespace
 
-Drives::Drives(std::function<void(Drive, const k2::Medium&)> changed) : Thread("K2000 drives"), changed_(std::move(changed)) { startThread(); }
+Drives::Drives(std::function<void(Drive)> changed) : Thread("K2000 drives"), changed_(std::move(changed)) { startThread(); }
 bool Drives::isK2000File(const juce::File& f) { return f.hasFileExtension("krz;k25;k26;mid;wav;aif;aiff"); }
 Drives::~Drives() { stopThread(-1); }
 
@@ -60,7 +63,7 @@ bool Drives::open(Drive d, const juce::File& file, Slot& s, juce::String& err) {
 #else
         if (const int fd = ::open(image.getFullPathName().toRawUTF8(), O_RDWR | O_CLOEXEC); fd >= 0) {
             s.lock = std::shared_ptr<void>(nullptr, [fd](void*) { ::close(fd); });
-            if (!::flock(fd, LOCK_EX | LOCK_NB)) s.out = std::make_unique<juce::FileOutputStream>(image, 16);
+            if (!::flock(fd, LOCK_EX | LOCK_NB) || errno != EWOULDBLOCK) s.out = std::make_unique<juce::FileOutputStream>(image, 16);
             if (s.out && !s.out->openedOk()) s.out = nullptr;
         }
 #endif
@@ -124,14 +127,13 @@ bool Drives::gather(const juce::Array<juce::File>& from, Slot& s, juce::String& 
 }
 
 void Drives::put(Drive d, Slot s) {
-    const auto medium = s.medium;
     if (s.paths.isEmpty())
         for (const auto& f : s.files) s.paths.add(f.getFullPathName());
     {
         const juce::ScopedLock lock(lock_);
         std::swap(slots_[size_t(d)], s);
     }
-    changed_(d, medium);
+    changed_(d);
     notify();
 }
 
@@ -150,7 +152,12 @@ bool Drives::writing(Drive d, juce::String& err) const {
 
 bool Drives::insert(Drive d, const juce::File& file, juce::String& err) {
     if (writing(d, err)) return false;
-    if (holds(d, file) && !eject(d, err)) return false;  // else the drive itself would be the other program that has it open
+    if (holds(d, file)) {  // looked at first, then taken out: else the drive itself would be the other program that has it open
+        Slot trial;
+        if (!open(d, file, trial, err)) return false;
+        trial = {};
+        if (!eject(d, err)) return false;
+    }
     Slot s;
     if (!open(d, file, s, err)) return false;
     put(d, std::move(s));
@@ -188,6 +195,11 @@ bool Drives::eject(Drive d, juce::String& err) {
 juce::String Drives::text(Drive d) const {
     const juce::ScopedLock lock(lock_);
     return slots_[size_t(d)].text;
+}
+
+k2::Medium Drives::medium(Drive d) const {
+    const juce::ScopedLock lock(lock_);
+    return slots_[size_t(d)].medium;
 }
 
 juce::String Drives::problem() const {
@@ -268,11 +280,16 @@ void Drives::serve(Slot& s, k2::SectorPort& port) {
     const auto n = int(std::min<uint32_t>(Port::kRun, s.medium.sectors - r.sector));
     const uint32_t unit = s.medium.cd ? 4 : 1;
     const bool plain = s.layout.stride == unit * 512;
-    int good = 0;
-    for (const int step = plain ? n : 1; good < n; good += step) {
+    int good = 0, step = plain ? n : 1;
+    while (good < n) {
         const uint32_t sector = r.sector + uint32_t(good);
         const auto at = juce::int64(sector / unit) * s.layout.stride + s.layout.skip + sector % unit * 512;
-        if (!s.in->setPosition(at) || s.in->read(buffer_ + good * 512, step * 512) != step * 512) break;
+        if (!s.in->setPosition(at) || s.in->read(buffer_ + good * 512, step * 512) != step * 512) {
+            if (step == 1) break;
+            step = 1;  // one by one, for those before the bad one
+        } else {
+            good += step;
+        }
     }
     port.reply(good > 0, buffer_, good);  // a bad sector later in the run is asked for again, and fails then
 }

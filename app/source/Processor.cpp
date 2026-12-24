@@ -128,8 +128,9 @@ K2Processor::K2Processor(bool standalone)
     : AudioProcessor(buses()), standalone_(standalone), folder_(settingsFolder()),
       settings_(folder_.getChildFile("settings.xml"), settingsOptions()), params_(*this, nullptr, "PARAMETERS", layout()),
       window_("K2000 Reborn " + juce::String::toHexString(folder_.hashCode64())), first_(standalone && window_.enter(0)),
-      drives_([this](k2::Drive d, const k2::Medium& m) {
+      drives_([this](k2::Drive d) {
           const std::lock_guard<std::recursive_mutex> state(stateLock_);  // not while an engine is being exchanged
+          const auto m = drives_.medium(d);  // before the callback lock: the drives may be reading a file
           const juce::ScopedLock callback(getCallbackLock());
           if (engine_) engine_->machine().insert(d, m);
       }) {

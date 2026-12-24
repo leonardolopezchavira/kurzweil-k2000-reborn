@@ -1216,6 +1216,66 @@ TEST(app_cd) {
     CHECK(!p.drives().insert(k2::Drive::Floppy, f.dir.getChildFile("disc.iso"), err));
 }
 
+TEST(app_cue_without_quotes) {
+    Folder f(false);
+    juce::String err;
+    Drives d([](k2::Drive) {});
+    write(f, "My Disc 1.iso", std::vector<uint8_t>(2048 * 20));
+    const auto cue = f.dir.getChildFile("disc.cue");
+    cue.replaceWithText("FILE My Disc 1.iso BINARY\n  TRACK 01 MODE1/2048\n");
+    CHECK(d.insert(k2::Drive::Scsi1, cue, err) && d.medium(k2::Drive::Scsi1).sectors == 80);
+    // The same file again, but now it can't be used: the disk stays in.
+    cue.replaceWithText("FILE \"gone.iso\" BINARY\n");
+    CHECK(!d.insert(k2::Drive::Scsi1, cue, err) && err.contains("gone.iso"));
+    CHECK(d.text(k2::Drive::Scsi1) == "disc.cue" && d.medium(k2::Drive::Scsi1).sectors == 80);
+}
+
+TEST(app_two_disks_at_once) {  // from two threads: the machine gets the one that the drive has
+    Folder f(false);
+    const auto one = write(f, "one.img", std::vector<uint8_t>(512 * 100)), two = write(f, "two.img", std::vector<uint8_t>(512 * 200));
+    uint32_t sectors = 0;  // as the machine has it
+    std::mutex state;  // the processor's stateLock_
+    Drives* drives = nullptr;
+    Drives d([&](k2::Drive drive) {
+        const std::lock_guard<std::mutex> lock(state);
+        if (drives->medium(drive).sectors == 100) juce::Thread::sleep(500);  // held up by something else
+        sectors = drives->medium(drive).sectors;
+    });
+    drives = &d;
+    std::thread first([&] { juce::String err; d.insert(k2::Drive::Scsi0, one, err); });
+    CHECK(waitUntil([&] { return d.medium(k2::Drive::Scsi0).sectors == 100; }, 5000));
+    juce::String err;
+    CHECK(d.insert(k2::Drive::Scsi0, two, err));
+    first.join();
+    CHECK_EQ(sectors, d.medium(k2::Drive::Scsi0).sectors);
+}
+
+TEST(app_image_cut_short) {  // while it is in the drive: what is left can be read
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    std::vector<uint8_t> v(512 * 400);
+    for (size_t i = 0; i < v.size(); ++i) v[i] = uint8_t(i / 512);
+    const auto image = write(f, "disc.iso", v);
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    CHECK(p.drives().insert(k2::Drive::Scsi1, image, err));
+    {
+        juce::FileOutputStream out(image);
+        CHECK(out.openedOk() && out.setPosition(512 * 110) && out.truncate().wasOk());
+    }
+    p.withEngine([&](k2::app::Engine& e) {
+        auto& port = e.machine().port(k2::Drive::Scsi1);
+        const auto id = p.drives().medium(k2::Drive::Scsi1).id;
+        for (uint32_t sector : {100u, 120u}) {
+            CHECK(port.read(id, sector));
+            CHECK(waitUntil([&] { return port.state() != k2::SectorPort::State::Waiting; }, 5000));
+            const auto* got = port.data(id, sector);
+            CHECK(sector < 110 ? got && got[0] == 100 && port.data(id, 109) && !port.data(id, 110) : !got);
+        }
+    });
+}
+
 TEST(app_drop_files) {
     if (noRoms()) return;
     Folder f;
