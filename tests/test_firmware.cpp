@@ -363,6 +363,82 @@ TEST(fw387_floppy_pulled_while_saving) {
     }
 }
 
+// The OS would go on with the directory of the first disk and so wipe the second.
+void exchangeWhileSaving(k2::Drive d, int after, bool empty) {
+    std::string err;
+    Studio s;
+    if (!s.m) return;
+    makeProgram(s);
+    const uint32_t sectors = d == k2::Drive::Floppy ? 2880 : 65536;
+    s.insert(d, k2::app::dosDisk({}, sectors, err));
+    if (d == k2::Drive::Floppy) s.press(Button::Disk);
+    else toScsi(s, 0);
+    s.press(Button::Soft3);
+    confirm(s, "Save selection:200...299*", Button::Soft5);
+    confirm(s, "Save as:", Button::Soft5);
+    s.wait("Use current directory", 40);
+    s.m->scanner.button(uint8_t(Button::Soft5), true);
+    auto& host = s.disks[int(d)];
+    for (int ms = 0; ms < 8000 && host.writes < after; ++ms) s.run(1);
+    CHECK(host.writes >= after);
+    if (empty) {
+        s.m->insert(d, {});
+        s.run(1500);
+    }
+    std::vector<k2::app::DosFile> files;
+    for (int i = 0; i < 6; ++i) files.push_back({"KEEP" + std::to_string(i) + ".KRZ", std::vector<uint8_t>(200000, uint8_t(i + 1))});
+    const auto second = k2::app::dosDisk(files, sectors, err);
+    s.insert(d, second);
+    s.m->scanner.button(uint8_t(Button::Soft5), false);
+    s.run(3000);
+    for (int i = 0; i < 90 && s.m->screen().find("Writing") != std::string::npos; ++i) s.run(1000);  // it tries again for a while
+    s.run(3000);
+    CHECK(host.image == second);
+    for (int i = 0; i < 4; ++i) s.press(Button::Exit);
+    s.press(Button::Soft6);  // OK, in the message
+    s.press(Button::Program);
+    s.press(Button::Disk);
+    s.run(1500);
+    s.press(Button::Soft3);
+    for (int i = 0; i < 3; ++i) s.run(2000), s.press(Button::Soft5);
+    s.run(8000);
+    if (d == k2::Drive::Floppy) {  // the OS has read the new disk, and saves on it
+        auto now = dosFiles(host.image);
+        CHECK_EQ(now.size(), size_t(7));
+        for (const auto& [name, data] : dosFiles(second)) CHECK(now[name] == data);
+    } else {
+        CHECK(host.image == second);
+    }
+}
+TEST(fw387_exchange_while_saving_floppy_1) { exchangeWhileSaving(k2::Drive::Floppy, 1, false); }
+TEST(fw387_exchange_while_saving_floppy_5) { exchangeWhileSaving(k2::Drive::Floppy, 5, false); }
+TEST(fw387_exchange_while_saving_scsi_1) { exchangeWhileSaving(k2::Drive::Scsi0, 1, false); }
+TEST(fw387_exchange_while_saving_scsi_5) { exchangeWhileSaving(k2::Drive::Scsi0, 5, false); }
+TEST(fw387_exchange_while_saving_scsi_empty) { exchangeWhileSaving(k2::Drive::Scsi0, 3, true); }
+
+TEST(fw387_exchange_between_saves) {  // in peace: the next save goes on the new disk
+    std::string err;
+    for (k2::Drive d : {k2::Drive::Floppy, k2::Drive::Scsi0}) {
+        Studio s;
+        if (!s.m) return;
+        makeProgram(s);
+        const uint32_t sectors = d == k2::Drive::Floppy ? 2880 : 65536;
+        s.insert(d, k2::app::dosDisk({}, sectors, err));
+        if (d == k2::Drive::Floppy) s.press(Button::Disk);
+        else toScsi(s, 0);
+        save(s);
+        const auto first = s.disks[int(d)].image;
+        s.run(3000);
+        s.insert(d, k2::app::dosDisk({{"KEEP.KRZ", std::vector<uint8_t>(200000, 7)}}, sectors, err));
+        save(s);
+        s.run(3000);
+        const auto now = dosFiles(s.disks[int(d)].image);
+        CHECK_EQ(now.size(), size_t(2));
+        CHECK(now.count("KEEP    KRZ") && now.at("KEEP    KRZ") == std::vector<uint8_t>(200000, 7));
+        CHECK(now.count("NEWFILE KRZ") && now.at("NEWFILE KRZ") == dosFiles(first).at("NEWFILE KRZ"));
+    }
+}
+
 TEST(fw387_floppy_read_only) {
     Studio s;
     if (!s.m) return;

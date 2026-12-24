@@ -409,7 +409,10 @@ void Panel::diskMenu(const PanelItem& item, k2::Drive d) {
         });
     });
     menu.addSeparator();
-    menu.addItem("Eject", drives.text(d).isNotEmpty() || drives.problem().isNotEmpty(), false, [d, &drives] { drives.eject(d); });
+    menu.addItem("Eject", drives.text(d).isNotEmpty() || drives.problem().isNotEmpty(), false, [this, d, &drives] {
+        juce::String err;
+        if (!drives.eject(d, err)) tell(err);
+    });
     const auto area = (item.area() * (float(getWidth()) / kWidth)).getSmallestIntegerContainer();
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(area)).withDeletionCheck(*this));
 }

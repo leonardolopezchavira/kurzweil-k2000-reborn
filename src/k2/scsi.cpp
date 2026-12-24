@@ -19,7 +19,10 @@ uint32_t big(const uint8_t* p, int n) {
 void Scsi::powerOn() {
     data_ = initiator_ = mode_ = target_ = 0;
     phase_ = Free;
-    for (auto& d : disks_) d.key = d.code = 0;
+    for (auto& d : disks_) {
+        d.key = d.code = 0;
+        d.used = d.strange = d.stale = false;
+    }
 }
 
 void Scsi::insert(int id, const Medium& m) {
@@ -27,6 +30,7 @@ void Scsi::insert(int id, const Medium& m) {
     d.medium = m;
     d.changed = true;
     d.broken = false;
+    d.strange = d.used;  // the OS would write the last disk's directory on it when it changes during a save
     if (id == id_ && (phase_ == DataIn || phase_ == DataOut)) {
         d.changed = false;
         finish(6, 0x28);
@@ -98,7 +102,8 @@ bool Scsi::ready() {
     if (phase_ == DataIn && source_ == Data::Read && !loaded_) {
         if (const uint8_t* d = port.data(disk().medium.id, sector_)) {
             std::copy(d, d + SectorPort::kSector, buffer_);
-            loaded_ = true;
+            loaded_ = disk().used = true;
+            if (!sector_) disk().strange = false;
         } else if (!asked_) {
             asked_ = port.read(disk().medium.id, sector_);
         } else if (port.state() != SectorPort::State::Waiting) {
@@ -176,6 +181,8 @@ void Scsi::transfer(Data d, uint32_t sector, uint32_t count) {
     // The OS shows an error only when the data phase doesn't come; one reported after the data it ignores (v3.87C $13DAC).
     if (d == Data::Write && (m.readOnly || m.cd)) return finish(7, 0x27);
     if (d == Data::Write && disk().broken) return finish(3, 0x0C);
+    // It keeps the last disk's directory even after the error, and would write it with the next file: then only power off helps.
+    if (d == Data::Write && (disk().stale = disk().stale || disk().strange)) return finish(6, 0x28);
     if (!count) return finish();
     source_ = d;
     sector_ = sector;
@@ -221,7 +228,7 @@ void Scsi::execute() {
     };
     switch (c[0]) {
         case 0x00: case 0x1B: case 0x1E: return finish();      // test unit ready, start or stop, lock the door
-        case 0x04: return ignore(c[1] & 0x10 ? 4 : 0);         // format unit: an image needs none
+        case 0x04: d.strange = false; return ignore(c[1] & 0x10 ? 4 : 0);         // format unit: an image needs none
         case 0x15: return ignore(c[4]);                        // mode select
         case 0x08: return transfer(Data::Read, big(c + 1, 3) & 0x1FFFFF, c[4] ? c[4] : 256);
         case 0x0A: return transfer(Data::Write, big(c + 1, 3) & 0x1FFFFF, c[4] ? c[4] : 256);

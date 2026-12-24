@@ -286,9 +286,22 @@ TEST(scsi_failures) {
     CHECK(r.sense(0) == std::make_pair(6, 0x28));
     CHECK(r.command(0, {0, 0, 0, 0, 0, 0}));
     CHECK_EQ(r.status(), 0);
+    CHECK(r.command(0, {0x08, 0, 0, 0, 1, 0}));
+    CHECK_EQ(r.dmaIn(1).size(), size_t(512));
+    CHECK_EQ(r.status(), 0);
     CHECK(r.command(0, {0x0A, 0, 0, 0, 1, 0}));  // a new disk takes writes again
     CHECK_EQ(r.dmaOut(Bytes(512)), size_t(512));
     CHECK_EQ(r.status(), 0);
+    r.insert(0, numbered(1000));
+    r.settle(0);
+    for (int i = 0; i < 2; ++i) {  // but not when its first sector was not read before, and then never
+        CHECK(r.command(0, {0x0A, 0, 0, 0, 1, 0}));
+        CHECK_EQ(r.status(), 2);
+        CHECK(r.sense(0) == std::make_pair(6, 0x28));
+        CHECK(r.command(0, {0x08, 0, 0, 0, 1, 0}));
+        CHECK_EQ(r.dmaIn(1).size(), size_t(512));
+        CHECK_EQ(r.status(), 0);
+    }
 }
 
 TEST(scsi_bus_reset) {

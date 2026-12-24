@@ -34,6 +34,7 @@ private:
     Medium medium_;
     Phase phase_ = Phase::Command;
     uint8_t control_ = 0x0C, rate_ = 0, senseSt0_ = 0;
+    bool used_ = false, strange_ = false;         // strange: came after a used one, and its first sector is still unread
     bool changed_ = true, irq_ = false, sense_ = false;
     int seek_ = 0;                                // where the head is
     uint8_t command_[9] = {}, result_[7] = {};

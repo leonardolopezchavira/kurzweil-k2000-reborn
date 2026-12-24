@@ -358,8 +358,14 @@ TEST(fdc_errors) {
     CHECK_EQ(r.data().size(), size_t(0));
     CHECK_EQ(r.result()[0] & 0xC8, 0x48);
     r.insert(numbered(2880));
+    r.command({0x45, 0, 0, 0, 1, 2, 2, 27, 255});  // the OS doesn't know this disk yet
+    CHECK_EQ(r.send(Bytes(1024)), 0);
+    CHECK_EQ(r.result()[0] & 0xC8, 0x48);
+    r.command({0x46, 0, 0, 0, 1, 2, 1, 27, 255});
+    CHECK_EQ(r.data().size(), size_t(512));
+    r.result();
     r.host.broken = true;
-    r.command({0x46, 0, 0, 0, 1, 2, 18, 27, 255});
+    r.command({0x46, 0, 10, 0, 1, 2, 18, 27, 255});
     CHECK_EQ(r.data().size(), size_t(0));
     Bytes res = r.result();
     CHECK_EQ(res[0] & 0xC0, 0x40);

@@ -25,6 +25,8 @@ private:
         SectorPort& port;
         Medium medium{};
         bool changed = false, broken = false;  // broken: a write has failed
+        bool used = false, strange = false;    // strange: came after a used one, and its first sector is still unread
+        bool stale = false;                    // the OS has tried to write on a strange one
         uint8_t key = 0, code = 0;  // sense
     };
     bool request();       // REQ

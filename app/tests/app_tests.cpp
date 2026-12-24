@@ -1002,7 +1002,7 @@ TEST(app_os_choice) {
         p.prepareToPlay(48000, 480);
         CHECK(p.os() == "1.0C" && std::atoi(chosen(p).c_str()) == 5);
     }
-    K2Processor p(false);  // but not for new plugins; and theirs keep both memories while they are open
+    K2Processor p(false);  // but not for new plugins; and their projects keep both memories
     p.prepareToPlay(48000, 480);
     CHECK(p.os() == "3.87C");
     play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
@@ -1010,6 +1010,81 @@ TEST(app_os_choice) {
     CHECK(p.os() == "1.0C" && memoryIn(stateOf(p)).startsWith("1.0C:"));
     p.setOs("3.87C");
     CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+    p.setOs("1.0C");
+    play(p, 150, {{0, juce::MidiMessage::programChange(1, 7)}});
+    K2Processor q(false);
+    load(q, stateOf(p));
+    q.prepareToPlay(48000, 480);
+    CHECK(q.os() == "1.0C" && std::atoi(chosen(q).c_str()) == 7 && q.message().isEmpty());
+    q.setOs("3.87C");
+    CHECK(q.os() == "3.87C" && std::atoi(chosen(q).c_str()) == 84);
+}
+
+// While the memory for one version is made, the other one is asked for, and that needs its own.
+TEST(app_first_start_changes_os) {
+    if (noRoms()) return;
+    Folder f;
+    for (const char* name : {"factory-1.0C.nv", "factory-3.87C.nv"}) f.dir.getChildFile(name).deleteFile();
+    useRoms(f, romsOf(f, "1.0C"));
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    juce::String err;
+    CHECK(p.message().contains("First start") && p.setRomFolder(juce::File(K2_ROM_DIR), err));
+    CHECK(waitUntil([&] { return started(p); }, 300000) && p.os() == "3.87C" && p.message().isEmpty());
+}
+
+TEST(app_rom_folder_changes) {  // while it runs: nothing is lost, and what is new can be chosen
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const juce::File all(K2_ROM_DIR), older = romsOf(f, "1.0C"), newer = romsOf(f, "3.87C");
+    const auto choose = [](K2Processor& p, int program) { play(p, 150, {{0, juce::MidiMessage::programChange(1, program)}}); };
+    const auto number = [](K2Processor& p) { return std::atoi(chosen(p).c_str()); };
+    useRoms(f, all);
+    {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        choose(p, 84);
+        CHECK(p.setRomFolder(newer, err) && !p.hasOs("1.0C"));
+        p.setOs("1.0C");
+        CHECK(p.os() == "3.87C" && number(p) == 84);
+        CHECK(p.setRomFolder(older, err));
+        p.restartMachine();  // the ROMs of the one running are gone
+        CHECK(p.os() == "3.87C" && number(p) == 84 && p.message().contains("eng387"));
+        p.eraseMemory();
+        CHECK(p.os() == "3.87C" && number(p) == 84);
+        CHECK(p.setRomFolder(all, err));
+        p.restartMachine();
+        CHECK(p.os() == "3.87C" && number(p) == 84 && p.message().isEmpty());
+    }
+    useRoms(f, older);
+    juce::MemoryBlock project;
+    {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        choose(p, 84);
+        project = stateOf(p);
+        CHECK(p.setRomFolder(all, err) && p.hasOs("3.87C"));
+        p.restartMachine();
+        CHECK(p.os() == "1.0C" && number(p) == 84);
+        p.setOs("3.87C");
+        CHECK(p.os() == "3.87C" && p.message().isEmpty());
+    }
+    useRoms(f, newer);
+    K2Processor p(false);
+    load(p, project);
+    p.prepareToPlay(48000, 480);
+    CHECK(p.os() == "3.87C" && p.message().contains("1.0C"));
+    choose(p, 3);
+    CHECK(p.setRomFolder(all, err));  // what the message asks for
+    CHECK(p.os() == "1.0C" && number(p) == 84 && p.message().isEmpty());
+    choose(p, 5);
+    K2Processor q(false);
+    load(q, stateOf(p));
+    q.prepareToPlay(48000, 480);
+    CHECK(q.os() == "1.0C" && number(q) == 5 && q.message().isEmpty());
+    q.setOs("3.87C");
+    CHECK(q.os() == "3.87C" && number(q) == 3);
 }
 
 // The old version runs on while the other one's first memory is made, and its own must not end up under the new name.
@@ -1023,7 +1098,7 @@ TEST(app_os_first_start_while_running) {
     CHECK(p.message().contains("First start") && p.os() == "3.87C");
     for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
     CHECK(!f.dir.getChildFile("memory-1.0C.nv").exists());
-    CHECK(waitUntil([&] { return p.os() == "1.0C"; }, 30000) && p.message().isEmpty());
+    CHECK(waitUntil([&] { return p.os() == "1.0C"; }, 300000) && p.message().isEmpty());
     p.setOs("3.87C");
     CHECK(p.os() == "3.87C" && f.dir.getChildFile("memory-1.0C.nv").getSize() == 0x42000);
 }
@@ -1054,7 +1129,7 @@ TEST(app_drives) {
             second.drives().insert(k2::Drive::Scsi1, image, err);
             CHECK(second.drives().text(k2::Drive::Scsi1) == "one.img (read only)");
         }
-        d.eject(k2::Drive::Scsi0);
+        d.eject(k2::Drive::Scsi0, err);
         CHECK(d.text(k2::Drive::Scsi0).isEmpty());
         d.insert(k2::Drive::Scsi0, image, err);
         const auto floppy = f.dir.getChildFile("new.img");
@@ -1070,9 +1145,16 @@ TEST(app_drives) {
         CHECK(shows(p, "Save as:"));
         press(p, Button::Soft5);
         CHECK(shows(p, "Use current directory"));
-        press(p, Button::Soft5);
+        const auto blank = read(floppy);
+        press(p, Button::Soft5, 0);
+        for (int i = 0; i < 6000 && read(floppy) == blank; ++i) play(p, 1);
+        // Not now: the OS would write the rest on the next disk.
+        CHECK(!d.eject(k2::Drive::Floppy, err) && err.contains("writing"));
+        CHECK(!d.createEmpty(k2::Drive::Floppy, f.dir.getChildFile("other.img"), err) && err.contains("writing"));
+        CHECK(d.text(k2::Drive::Floppy) == "new.img" && !f.dir.getChildFile("other.img").exists());
         CHECK(shows(p, "DiskMode", 60));
         CHECK(dosFiles(read(floppy)).count("NEWFILE KRZ") == 1);
+        CHECK(waitUntil([&] { return d.eject(k2::Drive::Floppy, err); }, 5000) && d.insert(k2::Drive::Floppy, floppy, err));
         state = stateOf(p);
     }
     CHECK(read(image) == before);  // read only by the OS: not a byte changed
@@ -1086,11 +1168,11 @@ TEST(app_drives) {
     K2Processor again(false);
     load(again, stateOf(p));  // saved meanwhile, it still knows the disk
     CHECK(again.drives().text(k2::Drive::Scsi0) == "one.img" && again.message().isEmpty() == started(again));
-    again.drives().eject(k2::Drive::Scsi0);
+    again.drives().eject(k2::Drive::Scsi0, err);
     image.setReadOnly(true);
     CHECK(again.drives().insert(k2::Drive::Scsi0, image, err) && again.drives().text(k2::Drive::Scsi0) == "one.img (read only)");
     image.setReadOnly(false);
-    again.drives().eject(k2::Drive::Scsi0);
+    again.drives().eject(k2::Drive::Scsi0, err);
 #ifdef _WIN32
     std::FILE* held = _fsopen(image.getFullPathName().toRawUTF8(), "r+b", _SH_DENYRW);
     CHECK(held && !again.drives().insert(k2::Drive::Scsi0, image, err) && err.contains("could not be opened"));
@@ -1171,7 +1253,9 @@ TEST(app_samples_in_project) {
     const auto a = write(f, "newfile.krz", sampleFile());
     const auto samplesIn = [](const juce::MemoryBlock& state) {
         const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
-        const auto* s = xml->getChildByName("SAMPLES");
+        const auto* m = xml->getChildByName("MEMORY");  // the first one is that of the OS now running
+        const juce::XmlElement* s = nullptr;
+        for (s = xml->getChildByName("SAMPLES"); s && s->getStringAttribute("os") != m->getStringAttribute("os");) s = s->getNextElementWithTagName("SAMPLES");
         return s ? s->getAllSubText() : juce::String();
     };
     float before = 0;

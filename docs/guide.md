@@ -35,8 +35,7 @@ The volume starts at 80 %: fully up, the loudest passages go over full scale.
 ## 4. OS versions
 
 v3.87C is used when its ROMs are there, else v1.0C. Settings switches between them. Each has its own memory with its own
-programs. The standalone app keeps both. A DAW project saves the memory of the version that is running, and opens with it
-again.
+programs, and both are kept. A DAW project opens with the version it was saved with.
 
 ## 5. Disks and files
 
@@ -56,7 +55,7 @@ To load (v3.87C):
 5. Press **Program** and go to the bank: 2, 0, 0, Enter.
 
 To save, put in a disk of your own (**New floppy** or **New hard disk** make formatted ones) and press **Save**. What the
-K2000 writes goes straight into the image file, so keep copies of images you care about. An image that is
+K2000 writes goes straight into the image file, so keep copies of images you care about. A disk can't be taken out while the K2000 writes on it. An image that is
 write-protected, or open in another program or another K2000 Reborn, is read only.
 
 ## 6. What is saved where

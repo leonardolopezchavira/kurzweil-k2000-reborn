@@ -73,8 +73,7 @@ void SettingsPage::paint(juce::Graphics& g) {
     line("Settings", 80, 50, 24, 0xffffffff);
     line(folder == juce::File() ? "None chosen yet. All 14 files of one OS version are needed; their names don't matter." : folder.getFullPathName(), 80, 142, 13, 0xffd9dce1);
     line(error_, 80, 170, 13, 0xffffc060);
-    line(processor_.isStandalone() ? "Each version has its own memory."
-                                   : "Each version has its own memory. The project saves that of the version running; the other one's is kept until the project is closed.", 320, 219, 13, 0xffd9dce1);
+    line("Each version has its own memory.", 320, 219, 13, 0xffd9dce1);
     line("Power off and on. The memory stays.", 320, 264, 13, 0xffd9dce1);
     line("Back to the factory's memory.", 320, 309, 13, 0xffd9dce1);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."

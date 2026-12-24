@@ -140,8 +140,17 @@ bool Drives::holds(Drive d, const juce::File& f) const {
     return slots_[size_t(d)].files.contains(f);
 }
 
+bool Drives::writing(Drive d, juce::String& err) const {
+    const juce::ScopedLock lock(lock_);
+    const auto& s = slots_[size_t(d)];
+    if (!s.wrote || juce::Time::getMillisecondCounter() - s.wrote >= 3000) return false;
+    err = "The K2000 is writing on " + s.text + ". Wait until it is done.";
+    return true;
+}
+
 bool Drives::insert(Drive d, const juce::File& file, juce::String& err) {
-    if (holds(d, file)) eject(d);  // else the drive itself would be the other program that has it open
+    if (writing(d, err)) return false;
+    if (holds(d, file) && !eject(d, err)) return false;  // else the drive itself would be the other program that has it open
     Slot s;
     if (!open(d, file, s, err)) return false;
     put(d, std::move(s));
@@ -150,7 +159,7 @@ bool Drives::insert(Drive d, const juce::File& file, juce::String& err) {
 
 bool Drives::insertFiles(const juce::Array<juce::File>& files, juce::String& err) {
     Slot s;
-    if (!gather(files, s, err)) return false;
+    if (writing(Drive::Scsi1, err) || !gather(files, s, err)) return false;
     put(Drive::Scsi1, std::move(s));
     return true;
 }
@@ -162,6 +171,7 @@ bool Drives::drop(const juce::Array<juce::File>& files, juce::String& err) {
 }
 
 bool Drives::createEmpty(Drive d, const juce::File& file, juce::String& err) {
+    if (writing(d, err)) return false;
     if (file.exists()) return err = file.getFileName() + " exists already. Choose another name.", false;
     std::string why;
     const auto disk = k2::app::dosDisk({}, d == Drive::Floppy ? 2880 : 65536, why);
@@ -169,7 +179,11 @@ bool Drives::createEmpty(Drive d, const juce::File& file, juce::String& err) {
     return insert(d, file, err);
 }
 
-void Drives::eject(Drive d) { put(d, {}); }
+bool Drives::eject(Drive d, juce::String& err) {
+    if (writing(d, err)) return false;
+    put(d, {});
+    return true;
+}
 
 juce::String Drives::text(Drive d) const {
     const juce::ScopedLock lock(lock_);
@@ -198,7 +212,7 @@ std::unique_ptr<juce::XmlElement> Drives::toXml() const {
 }
 
 void Drives::fromXml(const juce::XmlElement* xml) {
-    for (int d = 0; d < kDrives; ++d) eject(Drive(d));
+    for (int d = 0; d < kDrives; ++d) put(Drive(d), {});
     if (!xml) return;
     for (int d = 0; d < kDrives; ++d) {
         juce::Array<juce::File> files;
@@ -249,6 +263,7 @@ void Drives::serve(Slot& s, k2::SectorPort& port) {
     Port::Request r;
     if (!port.pending(r)) return;
     if (r.medium != s.medium.id || r.sector >= s.medium.sectors) return port.reply(false);
+    if (r.write) s.wrote = std::max(juce::uint32(1), juce::Time::getMillisecondCounter());
     if (r.write) return port.reply(s.out && s.out->setPosition(juce::int64(r.sector) * 512) && s.out->write(r.data, 512));
     const auto n = int(std::min<uint32_t>(Port::kRun, s.medium.sectors - r.sector));
     const uint32_t unit = s.medium.cd ? 4 : 1;

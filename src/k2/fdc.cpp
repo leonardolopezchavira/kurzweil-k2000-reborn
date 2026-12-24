@@ -33,6 +33,7 @@ void Fdc::powerOn() {
     control_ = 0x0C;
     rate_ = 0;
     changed_ = true;
+    used_ = strange_ = false;
     seek_ = 0;
 }
 
@@ -40,6 +41,7 @@ void Fdc::insert(const Medium& m) {
     if (phase_ == Phase::Read || phase_ == Phase::Write || phase_ == Phase::Format) finish(0x48, 0);  // not ready
     medium_ = m;
     changed_ = true;
+    strange_ = used_;  // the OS would write the last disk's directory on it when it changes during a save
 }
 
 void Fdc::control(uint8_t v) {
@@ -64,6 +66,8 @@ void Fdc::begin(Phase p, int sector) {
     if (p != Phase::Read && medium_.readOnly) return finish(0x40, kWriteProtected);
     if (cylinder_ >= kCylinders || head_ > 1 || sector_ < 1 || sector_ > last_ || (p != Phase::Format && command_[5] != 2))
         return finish(0x40, kNoData);
+    if (p == Phase::Format) strange_ = false;
+    if (p == Phase::Write && strange_) return finish(0x48, 0);  // not ready
     phase_ = p;
     at_ = 0;
     asked_ = loaded_ = false;
@@ -83,7 +87,8 @@ void Fdc::advance() {
         if (loaded_) return;
         if (const uint8_t* d = port_.data(medium_.id, place())) {
             std::copy(d, d + SectorPort::kSector, buffer_);
-            loaded_ = true;
+            loaded_ = used_ = true;
+            if (!place()) strange_ = false;
         } else if (!asked_) {
             asked_ = port_.read(medium_.id, place());
         } else if (port_.state() != SectorPort::State::Waiting) {

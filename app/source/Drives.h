@@ -16,13 +16,13 @@ public:
     explicit Drives(std::function<void(k2::Drive, const k2::Medium&)> changed);
     ~Drives() override;
 
-    // On failure the drive keeps the disk it had.
+    // On failure the drive keeps the disk it had. So it does while the K2000 writes on it: the OS would go on on the next one.
     bool insert(k2::Drive, const juce::File&, juce::String& err);          // a disk image, .iso or .cue
     bool insertFiles(const juce::Array<juce::File>&, juce::String& err);   // K2000 files or folders: a read-only disk at SCSI 1.
                                                                            // When true, err names what was left out
     bool drop(const juce::Array<juce::File>&, juce::String& err);          // either, by what they are
     bool createEmpty(k2::Drive, const juce::File&, juce::String& err);     // formatted; never over an existing file
-    void eject(k2::Drive);
+    bool eject(k2::Drive, juce::String& err);
     static bool isK2000File(const juce::File&);  // by its extension
     juce::String text(k2::Drive) const;  // "disk.img (read only)", "3 files", or empty
     juce::String problem() const;        // disks of the project that could not be put in
@@ -43,11 +43,13 @@ private:
         std::unique_ptr<juce::FileOutputStream> out;  // null: read only
         k2::app::Layout layout;
         k2::Medium medium;
+        juce::uint32 wrote = 0;  // when, in ms; 0: never
     };
     static constexpr int kDrives = 3;
     static bool open(k2::Drive, const juce::File&, Slot&, juce::String& err);
     static bool gather(const juce::Array<juce::File>&, Slot&, juce::String& err);
     void put(k2::Drive, Slot);
+    bool writing(k2::Drive, juce::String& err) const;
     bool holds(k2::Drive, const juce::File&) const;
     void serve(Slot&, k2::SectorPort&);
     void run() override;

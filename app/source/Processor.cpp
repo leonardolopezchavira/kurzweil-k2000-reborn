@@ -150,6 +150,7 @@ K2Processor::~K2Processor() {
 juce::String K2Processor::message() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     if (message_.isNotEmpty() || note_.isNotEmpty()) return message_.isNotEmpty() ? message_ : note_;
+    if (const auto project = projectNote(); project.isNotEmpty()) return project;
     if (const auto disks = drives_.problem(); disks.isNotEmpty()) return disks;
     return standalone_ && !first_ ? "K2000 Reborn is already open. Changes to the memory are not saved in this window." : "";
 }
@@ -168,8 +169,40 @@ bool K2Processor::setRomFolder(const juce::File& folder, juce::String& err) {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     settings_.reload();  // another instance may have changed something else
     settings_.setValue("romFolder", folder.getFullPathName());
-    if (!engine_) start({});
+    look(found);
+    if (!engine_) {
+        start({});
+        return true;
+    }
+    if (!unread_) note_ = {};
+    if (wantedOs_ != os_ && there_.contains(wantedOs_)) setOs(wantedOs_);  // its files were missing until now
     return true;
+}
+
+void K2Processor::look(const Found& found) {
+    there_ = {};
+    for (const char* os : kOsVersions)
+        if (missingFor(found, os).isEmpty()) there_.add(os);
+}
+
+bool K2Processor::haveRoms(const juce::String& os) {
+    settings_.reload();  // another instance may have chosen the folder
+    const auto found = findRoms(romFolder());
+    look(found);
+    if (there_.contains(os)) {
+        if (!unread_) note_ = {};
+        return true;
+    }
+    note_ = "OS v" + os + " can't be started. Not in " + romFolder().getFullPathName() + ": " + missingFor(found, os).joinIntoString(", ");
+    return false;
+}
+
+juce::String K2Processor::projectNote() const {
+    if (!engine_ || working_) return {};
+    if (held_.count(os_)) return "The memory in this project is damaged. It stays in the project as it is; changes are not saved until you erase the memory.";
+    if (wantedOs_ == os_ || !held_.count(wantedOs_)) return {};
+    const bool known = juce::StringArray(kOsVersions, int(std::size(kOsVersions))).contains(wantedOs_);
+    return "The memory in this project is from OS " + wantedOs_ + (known ? ", whose ROM files are not in the ROM folder" : "") + ". It stays in the project as it is.";
 }
 
 void K2Processor::timerCallback() {
@@ -240,7 +273,7 @@ bool K2Processor::hasOs(const juce::String& os) {
 
 void K2Processor::setOs(const juce::String& os) {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    if (!engine_ || working_ || os == os_ || !there_.contains(os)) return;
+    if (!engine_ || working_ || os == os_ || !haveRoms(os)) return;
     if (standalone_) {
         if (!saveMemory()) return;  // the message says why
         settings_.reload();
@@ -248,24 +281,27 @@ void K2Processor::setOs(const juce::String& os) {
         note_ = {};
         unread_ = false;
     } else {
-        resting_[os_] = current(true);
+        if (!held_.count(os_)) held_[os_] = packed();
     }
     wantedOs_ = os;
-    const auto there = resting_.find(os);
-    Memory m;
-    if (there != resting_.end()) m = std::move(there->second), resting_.erase(there);
-    start(std::move(m));
+    start({});
 }
 
 void K2Processor::restartMachine() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
+    if (!engine_ || working_) return;
+    if (wantedOs_ != os_ && haveRoms(wantedOs_)) return setOs(wantedOs_);
+    if (!haveRoms(os_)) return;
     saveMemory();
     start(current(true));
 }
 
 void K2Processor::eraseMemory() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    projectOs_ = projectMemory_ = projectSamples_ = note_ = {};
+    if (!engine_ || working_ || !haveRoms(os_)) return;
+    held_.erase(os_);
+    wantedOs_ = os_;
+    note_ = {};
     unread_ = false;
     if (first_)
         for (const char* kind : {"memory", "samples"}) file(kind, os_).deleteFile();
@@ -274,24 +310,14 @@ void K2Processor::eraseMemory() {
 
 K2Processor::Memory K2Processor::fromProject(const juce::String& os) {
     Memory m;
-    if (projectMemory_.isEmpty()) return m;
-    juce::String problem;
-    if (projectOs_ == os) {
-        const auto ram = unpack(projectMemory_, 0x102000), samples = unpack(projectSamples_, kMostSamples);
-        const auto* p = static_cast<const uint8_t*>(ram.getData());
-        m.ram.assign(p, p + ram.getSize());
-        if (goodRam(m.ram) && (projectSamples_.isEmpty() || (samples.getSize() && samples.getSize() <= kMostSamples))) {
-            m.samples = toSamples(samples.getData(), samples.getSize());
-            return m;
-        }
-        problem = "The memory in this project is damaged.";
-    } else {
-        problem = "The memory in this project is from OS " + projectOs_;
-        if (juce::StringArray(kOsVersions, int(std::size(kOsVersions))).contains(projectOs_) && !there_.contains(projectOs_)) problem << ", whose ROM files are not in the ROM folder";
-        problem << ".";
-    }
-    note_ = problem + " It stays in the project as it is; changes are not saved until you erase the memory.";
-    return {};
+    const auto held = held_.find(os);
+    if (held == held_.end()) return m;
+    const auto ram = unpack(held->second.memory, 0x102000), samples = unpack(held->second.samples, kMostSamples);
+    const auto* p = static_cast<const uint8_t*>(ram.getData());
+    m.ram.assign(p, p + ram.getSize());
+    if (!goodRam(m.ram) || (held->second.samples.isNotEmpty() && (samples.isEmpty() || samples.getSize() > kMostSamples))) return {};
+    m.samples = toSamples(samples.getData(), samples.getSize());
+    return m;
 }
 
 K2Processor::Memory K2Processor::fromFile(const juce::String& os) {
@@ -327,20 +353,15 @@ void K2Processor::start(Memory memory) {
     settings_.reload();  // another instance may have chosen the folder
     const auto folder = romFolder();
     const auto found = findRoms(folder);
-    there_ = {};
-    for (const char* os : kOsVersions)
-        if (missingFor(found, os).isEmpty()) there_.add(os);
+    look(found);
     if (there_.isEmpty()) {
         triedFolder_ = folder.getFullPathName();
         message_ = folder == juce::File() ? juce::String("Choose the folder with the K2000's ROM files.")
                                           : "Not in " + folder.getFullPathName() + ": " + missingText(found);
         return;
     }
-    const juce::String os = there_.contains(wantedOs_) ? wantedOs_ : there_[0];
-    if (!memory.ram.empty() && memory.os != os) {  // its ROMs came or went meanwhile
-        if (!standalone_) resting_[memory.os] = std::move(memory);
-        memory = {};
-    }
+    const juce::String os = there_.contains(memory.os) ? memory.os : there_.contains(wantedOs_) ? wantedOs_ : there_[0];
+    if (!memory.ram.empty() && memory.os != os) return;  // its ROMs went in this moment; the engine goes on
     k2::Roms roms;
     for (const auto& [name, data] : found)
         if (auto* slot = k2::app::romSlot(roms, name.toStdString(), os.toStdString())) *slot = data;
@@ -357,6 +378,10 @@ void K2Processor::start(Memory memory) {
     if (memory.ram.empty()) {
         message_ = "First start: setting up the memory. This takes a few seconds.";
         working_ = true;
+        if (worker_.get_id() == std::this_thread::get_id()) {
+            next_.emplace(std::move(roms), os);
+            return;
+        }
         if (worker_.joinable()) worker_.join();
         worker_ = std::thread([this, roms = std::move(roms), os]() mutable { makeFactoryRam(std::move(roms), os); });
         return;
@@ -368,9 +393,10 @@ void K2Processor::start(Memory memory) {
         return;
     }
     // What the project or the file has need not be saved again until the OS writes.
-    packed_ = ofProject ? projectSamples_ : juce::String();
+    packed_ = ofProject ? held_[os].samples : juce::String();
     packedAt_ = fresh->machine().sampleWrites() - (ofProject || ofFile ? 0 : 1);
-    if (note_.isEmpty()) projectOs_ = projectMemory_ = projectSamples_ = {};  // the engine holds it now
+    if (ofProject) held_.erase(os);  // the engine holds it now
+    if (wantedOs_.isEmpty()) wantedOs_ = os;
     message_ = {};
     os_ = os;
     fresh->prepare(rate_);
@@ -380,17 +406,23 @@ void K2Processor::start(Memory memory) {
 }
 
 void K2Processor::makeFactoryRam(k2::Roms roms, juce::String os) {
-    std::string err;
-    Bytes ram = k2::app::Engine::factoryRam(roms, err);
-    if (!ram.empty()) save(file("factory", os), ram);  // if it can't be saved, the next start of the app makes it again
-    const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    working_ = false;
-    if (ram.empty()) {
-        message_ = juce::String(err);
-        return;
+    for (;;) {
+        std::string err;
+        Bytes ram = k2::app::Engine::factoryRam(roms, err);
+        if (!ram.empty()) save(file("factory", os), ram);  // if it can't be saved, the next start of the app makes it again
+        const std::lock_guard<std::recursive_mutex> lock(stateLock_);
+        working_ = false;
+        if (ram.empty()) {
+            message_ = juce::String(err);
+            return;
+        }
+        factory_[os] = std::move(ram);
+        start({});
+        if (!next_) return;
+        roms = std::move(next_->first);  // the other version was asked for meanwhile
+        os = next_->second;
+        next_.reset();
     }
-    factory_[os] = std::move(ram);
-    start({});
 }
 
 void K2Processor::prepareToPlay(double rate, int) {
@@ -470,6 +502,16 @@ void K2Processor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::Mi
 juce::AudioProcessorEditor* K2Processor::createEditor() { return new Panel(*this); }
 bool K2Processor::hasEditor() const { return true; }
 
+K2Processor::Packed K2Processor::packed() {
+    const bool fresh = engine_->machine().sampleWrites() != packedAt_;
+    const Memory m = current(fresh);
+    if (fresh) {  // a second or so for all 64 MB, so only when they have changed
+        packed_ = m.samples.size() <= 2 ? juce::String() : pack(m.samples.data(), m.samples.size() * 2, 1);  // 2: the OS's test for RAM
+        packedAt_ = m.writes;
+    }
+    return {pack(m.ram.data(), m.ram.size(), 6), packed_};
+}
+
 void K2Processor::getStateInformation(juce::MemoryBlock& to) {
     juce::XmlElement xml("K2000Reborn");
     xml.setAttribute("version", 1);
@@ -477,24 +519,19 @@ void K2Processor::getStateInformation(juce::MemoryBlock& to) {
     xml.addChildElement(drives_.toXml().release());
     if (!standalone_) {
         const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-        juce::String os = projectOs_, memory = projectMemory_, samples = projectSamples_;
-        if (memory.isEmpty() && engine_) {
-            const bool fresh = engine_->machine().sampleWrites() != packedAt_;
-            const Memory m = current(fresh);
-            if (fresh) {  // a second or so for all 64 MB, so only when they have changed
-                packed_ = m.samples.size() <= 2 ? juce::String() : pack(m.samples.data(), m.samples.size() * 2, 1);  // 2: the OS's test for RAM
-                packedAt_ = m.writes;
+        auto all = held_;
+        if (engine_ && !working_ && !all.count(os_)) all[os_] = packed();
+        const auto add = [&](const juce::String& os, const Packed& p) {
+            for (const auto& [tag, text] : {std::pair<const char*, juce::String>("MEMORY", p.memory), {"SAMPLES", p.samples}}) {
+                if (text.isEmpty()) continue;
+                auto* e = xml.createNewChildElement(tag);
+                e->setAttribute("os", os);
+                e->addTextElement(text);
             }
-            os = os_;
-            memory = pack(m.ram.data(), m.ram.size(), 6);
-            samples = packed_;
-        }
-        for (const auto& [tag, text] : {std::pair<const char*, juce::String>("MEMORY", memory), {"SAMPLES", samples}}) {
-            if (text.isEmpty()) continue;
-            auto* e = xml.createNewChildElement(tag);
-            e->setAttribute("os", os);
-            e->addTextElement(text);
-        }
+        };
+        if (all.count(wantedOs_)) add(wantedOs_, all[wantedOs_]);  // the first one runs when the project is opened
+        for (const auto& [os, p] : all)
+            if (os != wantedOs_) add(os, p);
     }
     copyXmlToBinary(xml, to);
 }
@@ -506,16 +543,15 @@ void K2Processor::setStateInformation(const void* data, int size) {
     drives_.fromXml(xml->getChildByName("DISKS"));
     if (standalone_) return;
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    const auto *m = xml->getChildByName("MEMORY"), *s = xml->getChildByName("SAMPLES");
-    projectOs_ = m ? m->getStringAttribute("os") : juce::String();
-    projectMemory_ = m ? m->getAllSubText() : juce::String();
-    projectSamples_ = m && s ? s->getAllSubText() : juce::String();
+    held_.clear();
     note_ = {};
-    if (m) {
-        wantedOs_ = projectOs_;
-        resting_.clear();
-    }
-    if (m) start({});
+    const auto* first = xml->getChildByName("MEMORY");
+    for (const auto* m : xml->getChildWithTagNameIterator("MEMORY")) held_[m->getStringAttribute("os")].memory = m->getAllSubText();
+    for (const auto* e : xml->getChildWithTagNameIterator("SAMPLES"))
+        if (const auto held = held_.find(e->getStringAttribute("os")); held != held_.end()) held->second.samples = e->getAllSubText();
+    if (!first) return;
+    wantedOs_ = first->getStringAttribute("os");
+    start({});
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new K2Processor(); }
