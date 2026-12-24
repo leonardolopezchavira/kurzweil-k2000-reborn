@@ -1,0 +1,41 @@
+cmake_minimum_required(VERSION 3.20)
+project(k2_reborn CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(MSVC)
+  add_compile_options(/W4)
+else()
+  add_compile_options(-Wall -Wextra)
+endif()
+
+set(K2_ROM_DIR "${CMAKE_SOURCE_DIR}/roms" CACHE PATH "ROM files, made by tools/get_roms.py")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+
+enable_testing()
+
+add_library(ens_common INTERFACE)
+target_include_directories(ens_common INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+
+# Motorola 68000 core, copied unchanged from TS Reborn.
+add_library(ens_m68k STATIC src/m68k/m68k_decode.cpp src/m68k/m68k_cpu.cpp src/m68k/m68k_ea.cpp
+  src/m68k/m68k_ops_data.cpp src/m68k/m68k_alu.cpp src/m68k/m68k_ops_arith.cpp
+  src/m68k/m68k_ops_logic.cpp src/m68k/m68k_ops_flow.cpp src/m68k/m68k_dis.cpp)
+target_link_libraries(ens_m68k PUBLIC ens_common)
+
+# Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
+add_library(ens_m68k_harte STATIC src/m68k/harte_format.cpp)
+target_link_libraries(ens_m68k_harte PUBLIC ens_m68k)
+set(ENS_M68K_TESTS_DIR "${CMAKE_SOURCE_DIR}/testdata/680x0/68000/m68t" CACHE PATH
+  "Converted Tom Harte 68000 tests (tools/m68k_harte/convert_harte.py); m68k_suite skips when absent")
+add_executable(m68k_harte tools/m68k_harte/main.cpp)
+target_link_libraries(m68k_harte PRIVATE ens_m68k_harte)
+target_compile_definitions(m68k_harte PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_test(NAME m68k_suite COMMAND m68k_harte ${ENS_M68K_TESTS_DIR})
+
+add_executable(m68k_dis tools/m68k_dis/main.cpp)
+target_link_libraries(m68k_dis PRIVATE ens_m68k)
+
+add_subdirectory(tests)

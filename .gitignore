@@ -1,0 +1,8 @@
+build*/
+roms/
+testdata/
+*.wav
+*.nv
+*.log
+__pycache__/
+.superpowers/
