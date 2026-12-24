@@ -25,10 +25,14 @@ add_library(ens_m68k STATIC src/m68k/m68k_decode.cpp src/m68k/m68k_cpu.cpp src/m
   src/m68k/m68k_ops_logic.cpp src/m68k/m68k_ops_flow.cpp src/m68k/m68k_dis.cpp)
 target_link_libraries(ens_m68k PUBLIC ens_common)
 
+# The sound chips.
+add_library(k2_sound STATIC src/hobbes/microcode.cpp)
+target_link_libraries(k2_sound PUBLIC ens_common)
+
 # The K2000 around it.
 add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp
   src/k2/machine.cpp)
-target_link_libraries(k2_core PUBLIC ens_m68k)
+target_link_libraries(k2_core PUBLIC ens_m68k k2_sound)
 
 # Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
 add_library(ens_m68k_harte STATIC src/m68k/harte_format.cpp)
