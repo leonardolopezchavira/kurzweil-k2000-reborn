@@ -1,0 +1,28 @@
+#pragma once
+// Imitation of the panel processor (Mitsubishi M37450, its program is not dumped): what it sends to the OS.
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace k2 {
+
+class Scanner {
+public:
+    Scanner() { reset(); }
+    void reset();                          // queues the power-up messages
+    void button(uint8_t code, bool down);
+    void wheel(int clicks);                // positive = clockwise
+    void key(uint8_t note, uint8_t vel);   // velocity 0 = key up
+    bool next(uint8_t& byte);              // next byte for the OS
+    void fromOs(uint8_t byte);
+    std::vector<uint8_t> heard() const;    // the last 4096 bytes from the OS, effects SysEx included
+
+private:
+    void send(uint8_t a, uint8_t b, uint8_t c);  // a message that doesn't fit is dropped whole
+
+    std::array<uint8_t, 1024> queue_{};
+    std::array<uint8_t, 4096> heard_{};
+    uint32_t in_, out_, heardCount_;
+};
+
+}  // namespace k2

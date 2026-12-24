@@ -1,0 +1,64 @@
+// The panel processor's serial messages (OS v1.0C ROM $B2E2-$B332, $1CF66-$1CF9A).
+#include <vector>
+
+#include "check.h"
+#include "k2/scanner.h"
+
+using Bytes = std::vector<uint8_t>;
+
+namespace {
+
+Bytes drain(k2::Scanner& s) {
+    Bytes out;
+    for (uint8_t b; s.next(b);) out.push_back(b);
+    return out;
+}
+
+}  // namespace
+
+TEST(scanner_power_up) {
+    k2::Scanner s;
+    CHECK(drain(s) == (Bytes{0xB1, 0x14, 0x45, 0xB1, 0x15, 0x14}));
+}
+
+TEST(scanner_button) {
+    k2::Scanner s;
+    drain(s);
+    s.button(0x0D, true);
+    s.button(0x0D, false);
+    CHECK(drain(s) == (Bytes{0x91, 0x0D, 0x7F, 0x81, 0x0D, 0x00}));
+}
+
+TEST(scanner_wheel) {
+    k2::Scanner s;
+    drain(s);
+    s.wheel(-2);
+    s.wheel(1);
+    CHECK(drain(s) == (Bytes{0xD1, 0, 0, 0xD1, 0, 0, 0xD1, 0, 0x7F}));
+}
+
+TEST(scanner_key) {
+    k2::Scanner s;
+    drain(s);
+    s.key(0x3C, 0x64);
+    s.key(0x3C, 0);
+    CHECK(drain(s) == (Bytes{0x90, 0x3C, 0x64, 0x80, 0x3C, 0x40}));
+}
+
+TEST(scanner_full) {
+    k2::Scanner s;
+    drain(s);
+    for (int i = 0; i < 400; ++i) s.button(uint8_t(i & 31), true);
+    const Bytes b = drain(s);
+    CHECK_EQ(b.size(), 341u * 3);
+    for (size_t i = 0; i < b.size(); i += 3) CHECK(b[i] == 0x91 && b[i + 1] == ((i / 3) & 31) && b[i + 2] == 0x7F);
+}
+
+TEST(scanner_hears) {
+    k2::Scanner s;
+    for (int i = 0; i < 5000; ++i) s.fromOs(uint8_t(i * 7));
+    const Bytes h = s.heard();
+    CHECK_EQ(h.size(), 4096u);
+    CHECK_EQ(h.front(), uint8_t(904 * 7));
+    CHECK_EQ(h.back(), uint8_t(4999 * 7));
+}
