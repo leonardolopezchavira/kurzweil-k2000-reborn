@@ -7,12 +7,12 @@
 #include "Settings.h"
 
 struct PanelItem {
-    const char* id;  // a name of src/k2/buttons.h, a parameter, or "settings"
+    const char* id;  // a name of src/k2/buttons.h, a parameter, "settings", or a drive
     float x, y, w, h;
     juce::Rectangle<float> area() const { return {x, y, w, h}; }
 };
 
-class Panel : public juce::AudioProcessorEditor, private juce::Timer {
+class Panel : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
     static constexpr float kWidth = 1200, kHeight = 560;
     explicit Panel(K2Processor&);
@@ -32,6 +32,8 @@ public:
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    bool isInterestedInFileDrag(const juce::StringArray&) override { return true; }
+    void filesDropped(const juce::StringArray&, int x, int y) override;
 
 private:
     juce::Point<float> at(const juce::MouseEvent& e) const { return e.position / (float(getWidth()) / kWidth); }
@@ -40,6 +42,9 @@ private:
     void redraw(juce::Rectangle<float>);
     void playKey(juce::Point<float>);  // the key under the mouse, or none
     void release();
+    void diskMenu(const PanelItem&, k2::Drive);
+    void choose(const juce::String& title, const juce::String& pattern, int flags, std::function<bool(const juce::Array<juce::File>&, juce::String&)>);
+    void tell(const juce::String& text);
 
     K2Processor& processor_;
     SettingsPage settings_;
@@ -47,6 +52,9 @@ private:
     juce::Image image_;
     juce::String message_;
     bool on_ = false;  // there is an engine
+    juce::String os_;
+    std::array<juce::String, 3> disks_;  // as the slots show them
+    std::unique_ptr<juce::FileChooser> chooser_;
     std::array<float, 8> shown_{};  // of the parameters
 
     // What the mouse holds:

@@ -4,6 +4,7 @@ project(k2_reborn CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # the libraries go into the VST3
 
 if(MSVC)
   add_compile_options(/W4)

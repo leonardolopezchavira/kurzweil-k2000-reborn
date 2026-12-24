@@ -101,16 +101,26 @@ bool Machine::setRam(const std::vector<uint8_t>& ram) {
 }
 
 std::vector<int16_t> Machine::samples() const {
-    size_t used = sampleWrites() ? kSampleWords : given_;
-    while (used && !samples_[used - 1]) --used;
-    return {samples_.get(), samples_.get() + used};
+    size_t end = 0;
+    for (size_t i = 0; i < kPieces; ++i)
+        if (used_ >> i & 1) end = (i + 1) * kPieceWords;
+    while (end && !samples_[end - 1]) --end;
+    return {samples_.get(), samples_.get() + end};
 }
 
 bool Machine::setSamples(const std::vector<int16_t>& samples) {
     if (samples.size() > kSampleWords) return false;
-    if (given_ || sampleWrites()) std::fill(samples_.get(), samples_.get() + kSampleWords, int16_t(0));
+    for (size_t i = 0; i < kPieces; ++i) {
+        if (used_ >> i & 1) std::fill_n(&samples_[i * kPieceWords], kPieceWords, int16_t(0));
+        used_ = (used_ & ~(uint64_t(1) << i)) | uint64_t(i * kPieceWords < samples.size()) << i;
+    }
     std::copy(samples.begin(), samples.end(), samples_.get());
-    given_ = samples.size();
+    return true;
+}
+
+bool Machine::samplePiece(size_t piece, int16_t* out) const {
+    if (!(used_ >> piece & 1)) return false;
+    std::copy_n(&samples_[piece * kPieceWords], kPieceWords, out);
     return true;
 }
 
@@ -258,6 +268,7 @@ bool Machine::sampleMemory(uint32_t addr, int size, bool write, uint16_t& v) {
     } else {
         const uint16_t old = uint16_t(samples_[at]);
         samples_[at] = int16_t(size == 2 ? v : addr & 1 ? (old & 0xFF00) | (v & 0xFF) : (old & 0xFF) | v << 8);
+        used_ |= uint64_t(1) << at / kPieceWords;
         sampleWrites_.fetch_add(1, std::memory_order_relaxed);
     }
     if (!write && size == 1) v = addr & 1 ? v & 0xFF : v >> 8;

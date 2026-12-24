@@ -31,6 +31,7 @@ constexpr PanelItem kItems[] = {
     {"settings", 1090, 276, 74, 18}, {"volume", 24, 330, 32, 20}, {"dataSlider", 78, 490, 32, 20},
     {"pitchWheel", 137, 406, 24, 28}, {"modWheel", 185, 476, 24, 28}, {"controlPedal", 232, 490, 32, 20},
     {"footSwitch1", 282, 362, 44, 22}, {"footSwitch2", 282, 420, 44, 22},
+    {"floppy", 390, 530, 220, 20}, {"scsi0", 662, 530, 230, 20}, {"scsi1", 944, 530, 230, 20},
 };
 
 constexpr Label kLabels[] = {
@@ -47,6 +48,7 @@ constexpr Label kLabels[] = {
     {"Enter", 1136, 256, Plain}, {"Settings", 1127, 289, Bold}, {"Volume", 40, 532, Plain},
     {"Data", 94, 532, Plain}, {"Pitch", 149, 532, Plain}, {"Mod", 197, 532, Plain}, {"Pedal", 248, 532, Plain},
     {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Plain}, {"Pedals", 304, 532, Plain},
+    {"Floppy", 367, 544, Plain}, {"SCSI 0", 639, 544, Plain}, {"SCSI 1", 921, 544, Plain},
 };
 
 constexpr float kSliderTop = 330, kSliderEnd = 510, kTravelTop = 336, kTravelEnd = 504;  // of the sliders, and the wheels
@@ -65,6 +67,7 @@ const PanelItem* itemAt(juce::Point<float> p) {
 }
 
 bool is(const PanelItem& i, const char* id) { return !std::strcmp(i.id, id); }
+int driveOf(const PanelItem& i) { return is(i, "floppy") ? 0 : is(i, "scsi0") ? 1 : is(i, "scsi1") ? 2 : -1; }
 bool isWheel(const PanelItem& i) { return is(i, "pitchWheel") || is(i, "modWheel"); }
 bool isSwitch(const PanelItem& i) { return is(i, "footSwitch1") || is(i, "footSwitch2"); }
 bool isSlider(const PanelItem& i) { return is(i, "volume") || is(i, "dataSlider") || is(i, "controlPedal"); }
@@ -146,11 +149,18 @@ void Panel::timerCallback() {
         redraw(display());
     }
     const auto message = processor_.message();
-    if (on != on_ || message != message_) {
+    const auto os = processor_.os();
+    if (on != on_ || message != message_ || os != os_) {
         on_ = on;
+        os_ = os;
         message_ = message;
         repaint();
     }
+    for (size_t d = 0; d < disks_.size(); ++d)
+        if (auto text = processor_.drives().text(k2::Drive(d)); text != disks_[d]) {
+            disks_[d] = std::move(text);
+            redraw({340, 525, 850, 30});
+        }
     const auto& parameters = processor_.getParameters();
     for (int i = 0; i < parameters.size(); ++i)
         if (const float v = parameters[i]->getValue(); v != shown_[size_t(i)]) {
@@ -175,6 +185,11 @@ void Panel::paint(juce::Graphics& g) {
     g.setColour(juce::Colours::white);
     g.setFont(font(20, true));
     g.drawSingleLineText("K2000 Reborn", 28, 36);
+    if (os_.isNotEmpty()) {
+        g.setColour(text);
+        g.setFont(font(12));
+        g.drawSingleLineText("OS v" + os_, 172, 36);
+    }
 
     g.setColour(Colour(0xff08090a));
     g.fillRoundedRectangle(110, 50, 564, 168, 4);
@@ -190,7 +205,7 @@ void Panel::paint(juce::Graphics& g) {
     if (on_ && message_.isNotEmpty()) {
         g.setColour(Colour(0xffffc060));
         g.setFont(font(12));
-        g.drawFittedText(message_, 240, 14, 930, 32, juce::Justification::centredLeft, 2);
+        g.drawFittedText(message_, 250, 14, 920, 32, juce::Justification::centredLeft, 2);
     }
 
     for (const auto& i : kItems) {
@@ -205,6 +220,15 @@ void Panel::paint(juce::Graphics& g) {
             g.fillRoundedRectangle(h, 4);
             g.setColour(edge);
             g.fillRect(h.withSizeKeepingCentre(h.getWidth() - 6, 1.5f));
+            continue;
+        }
+        if (const int d = driveOf(i); d >= 0) {
+            const auto& name = disks_[size_t(d)];
+            g.setColour(Colour(0xff0c0d0f));
+            g.fillRoundedRectangle(i.area(), 3);
+            g.setColour(name.isEmpty() ? Colour(0xff6d737d) : text);
+            g.setFont(font(11));
+            g.drawText(name.isEmpty() ? "Empty" : name, i.area().reduced(8, 0), juce::Justification::centredLeft);
             continue;
         }
         const bool down = b ? std::find(pressed_.begin(), pressed_.end(), int(b->code)) != pressed_.end() : isSwitch(i) && parameter(i.id)->getValue() > .5f;
@@ -300,6 +324,8 @@ void Panel::mouseDown(const juce::MouseEvent& e) {
     if (!hit) return;
     if (is(*hit, "settings")) {
         settings_.open();
+    } else if (const int d = driveOf(*hit); d >= 0) {
+        diskMenu(*hit, k2::Drive(d));
     } else if (const auto* b = button(hit->id)) {
         const int pair = k2::pairCode(b->code);
         if (right && pair < 0) return;
@@ -343,6 +369,63 @@ void Panel::mouseDrag(const juce::MouseEvent& e) {
 }
 
 void Panel::mouseUp(const juce::MouseEvent&) { release(); }
+
+void Panel::tell(const juce::String& text) {
+    if (text.isNotEmpty()) juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "K2000 Reborn", text, {}, this);
+}
+
+void Panel::choose(const juce::String& title, const juce::String& pattern, int mode, std::function<bool(const juce::Array<juce::File>&, juce::String&)> use) {
+    auto& s = processor_.settings();
+    chooser_ = std::make_unique<juce::FileChooser>(title, juce::File(s.getValue("diskFolder", juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getFullPathName())), pattern);
+    chooser_->launchAsync(mode, [this, use = std::move(use)](const juce::FileChooser& c) {
+        const auto files = c.getResults();
+        if (files.isEmpty()) return;
+        auto& settings = processor_.settings();
+        settings.reload();
+        settings.setValue("diskFolder", files[0].getParentDirectory().getFullPathName());
+        juce::String err;
+        use(files, err);
+        tell(err);
+    });
+}
+
+void Panel::diskMenu(const PanelItem& item, k2::Drive d) {
+    using Browser = juce::FileBrowserComponent;
+    using Files = juce::Array<juce::File>;
+    auto& drives = processor_.drives();
+    const bool floppy = d == k2::Drive::Floppy;
+    juce::PopupMenu menu;
+    menu.addItem(floppy ? "Open a floppy image..." : "Open a hard disk or CD image...", [this, d, &drives] {
+        choose("Open a disk image", "*", Browser::openMode | Browser::canSelectFiles, [d, &drives](const Files& f, juce::String& err) { return drives.insert(d, f[0], err); });
+    });
+    if (d == k2::Drive::Scsi1)
+        menu.addItem("Open K2000 files...", [this, &drives] {
+            choose("Open K2000 files", "*.krz;*.k25;*.k26;*.mid;*.wav;*.aif;*.aiff;*.KRZ;*.K25;*.K26;*.MID;*.WAV;*.AIF", Browser::openMode | Browser::canSelectFiles | Browser::canSelectMultipleItems,
+                   [&drives](const Files& f, juce::String& err) { return drives.insertFiles(f, err); });
+        });
+    menu.addItem(floppy ? "New floppy..." : "New hard disk (32 MB)...", [this, d, &drives] {
+        choose("Name of the new disk image", "*.img", Browser::saveMode | Browser::canSelectFiles, [d, &drives](const Files& f, juce::String& err) {
+            return drives.createEmpty(d, f[0].getFileExtension().isEmpty() ? f[0].withFileExtension("img") : f[0], err);
+        });
+    });
+    menu.addSeparator();
+    menu.addItem("Eject", drives.text(d).isNotEmpty() || drives.problem().isNotEmpty(), false, [d, &drives] { drives.eject(d); });
+    const auto area = (item.area() * (float(getWidth()) / kWidth)).getSmallestIntegerContainer();
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(area)).withDeletionCheck(*this));
+}
+
+// On a drive: into that one. Elsewhere it goes by what it is.
+void Panel::filesDropped(const juce::StringArray& names, int x, int y) {
+    juce::Array<juce::File> files;
+    for (const auto& n : names) files.add(juce::File(n));
+    const PanelItem* hit = itemAt(juce::Point<int>(x, y).toFloat() / (float(getWidth()) / kWidth));
+    const int d = hit ? driveOf(*hit) : -1;
+    auto& drives = processor_.drives();
+    juce::String err;
+    if (d >= 0 && files.size() == 1 && !files[0].isDirectory() && !Drives::isK2000File(files[0])) drives.insert(k2::Drive(d), files[0], err);
+    else drives.drop(files, err);
+    tell(err);
+}
 
 // Over the wheel or the display: one click a notch. A touchpad's small steps are added up.
 void Panel::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {

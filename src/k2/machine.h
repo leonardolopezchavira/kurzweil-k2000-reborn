@@ -59,6 +59,8 @@ public:
     // saved goes back before powerOn(). Not for the audio thread.
     std::vector<int16_t> samples() const;
     bool setSamples(const std::vector<int16_t>& samples);  // false when too long
+    static constexpr size_t kPieces = 64, kPieceWords = kSampleWords / kPieces;
+    bool samplePiece(size_t piece, int16_t* out) const;  // the same in pieces of 1 MB; false: nothing was ever in it
     void insert(Drive d, const Medium& m);  // between two calls of run() or render(); Medium{} takes the disk out
     SectorPort& port(Drive d) { return ports_[size_t(d)]; }  // for the worker thread that has the image
     uint32_t sampleWrites() const { return sampleWrites_.load(std::memory_order_relaxed); }  // by the OS so far
@@ -101,7 +103,7 @@ private:
     Scsi scsi_{ports_[1], ports_[2]};
     std::vector<uint8_t> engine_, setup_, ram_, pram_;
     std::atomic<uint32_t> sampleWrites_{0};
-    size_t given_ = 0;  // words from setSamples()
+    uint64_t used_ = 0;  // the pieces of sample RAM with anything in them, a bit each
     uint8_t latch_ = 0;  // $7E0001; bit 4 swaps ROM and RAM until the next power-on, bits 3 to 0: sample memory seen at $800000
     uint64_t clock_ = 0, target_ = 0, nextScannerByte_ = 0, nextMidiByte_ = 0;
     uint64_t made_ = 0;  // samples since power-on

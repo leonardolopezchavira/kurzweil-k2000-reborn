@@ -20,6 +20,15 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
                                            }));
     };
     close_.onClick = [this] { setVisible(false); };
+    for (size_t i = 0; i < os_.size(); ++i) {
+        addAndMakeVisible(os_[i]);
+        os_[i].setButtonText(juce::String("OS v") + kOsVersions[i]);
+        os_[i].setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3f74b5));
+        os_[i].onClick = [this, i] {
+            processor_.setOs(kOsVersions[i]);
+            setVisible(false);
+        };
+    }
 }
 
 void SettingsPage::open() {
@@ -27,6 +36,10 @@ void SettingsPage::open() {
     const bool on = processor_.withEngine([](k2::app::Engine&) {});
     restart_.setEnabled(on);
     erase_.setEnabled(on);
+    for (size_t i = 0; i < os_.size(); ++i) {
+        os_[i].setEnabled(on && processor_.hasOs(kOsVersions[i]));
+        os_[i].setToggleState(processor_.os() == kOsVersions[i], juce::dontSendNotification);
+    }
     setVisible(true);
     repaint();
 }
@@ -42,8 +55,9 @@ void SettingsPage::chooseFolder() {
 }
 
 void SettingsPage::resized() {
-    folder_.setBounds(80, 130, 220, 32);
-    restart_.setBounds(80, 250, 220, 32);
+    folder_.setBounds(80, 100, 220, 32);
+    for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(80 + 115 * int(i), 210, 105, 32);
+    restart_.setBounds(80, 255, 220, 32);
     erase_.setBounds(80, 300, 220, 32);
     close_.setBounds(1000, 490, 120, 32);
 }
@@ -57,14 +71,17 @@ void SettingsPage::paint(juce::Graphics& g) {
     };
     const auto folder = processor_.romFolder();
     line("Settings", 80, 50, 24, 0xffffffff);
-    line(folder == juce::File() ? "None chosen yet. All 14 files are needed; their names don't matter." : folder.getFullPathName(), 80, 176, 13, 0xffd9dce1);
-    line(error_, 80, 204, 13, 0xffffc060);
-    line("Power off and on. The memory stays.", 320, 259, 13, 0xffd9dce1);
+    line(folder == juce::File() ? "None chosen yet. All 14 files of one OS version are needed; their names don't matter." : folder.getFullPathName(), 80, 142, 13, 0xffd9dce1);
+    line(error_, 80, 170, 13, 0xffffc060);
+    line(processor_.isStandalone() ? "Each version has its own memory."
+                                   : "Each version has its own memory. The project saves that of the version running; the other one's is kept until the project is closed.", 320, 219, 13, 0xffd9dce1);
+    line("Power off and on. The memory stays.", 320, 264, 13, 0xffd9dce1);
     line("Back to the factory's memory.", 320, 309, 13, 0xffd9dce1);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."
-                                   : "The K2000's memory is saved in the DAW's project.", 80, 360, 13, 0xffd9dce1);
+                                   : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 13, 0xffd9dce1);
     line("On the panel: a right click presses a button together with its neighbour (arrows, Chan/Bank, plus and minus, soft 1+2, 3+4, 5+6), "
-         "or holds a foot switch. The mouse wheel over the display turns the Alpha Wheel.", 80, 390, 13, 0xffd9dce1);
-    line("K2000 Reborn " K2_VERSION ", OS " + juce::String(kOsVersion) + ". Copyright (C) 2026 Anthony C. Bartman. Free software under the AGPLv3, without any warranty. "
+         "or holds a foot switch. The mouse wheel over the display turns the Alpha Wheel. "
+         "Disks: click a drive below the keyboard, or drop files on the window; then load on the Disk page.", 80, 390, 13, 0xffd9dce1);
+    line("K2000 Reborn " K2_VERSION ". Copyright (C) 2026 Anthony C. Bartman. Free software under the AGPLv3, without any warranty. "
          "Not affiliated with Kurzweil or Young Chang.", 80, 450, 12, 0xff9aa0aa);
 }

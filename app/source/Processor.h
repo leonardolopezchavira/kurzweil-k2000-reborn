@@ -6,15 +6,17 @@
 #include <array>
 #include <atomic>
 #include <limits>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
 
 #include "app/engine.h"
+#include "Drives.h"
 #include "app/host_clock.h"
 
-inline constexpr const char* kOsVersion = "1.0C";
+inline constexpr const char* kOsVersions[] = {"3.87C", "1.0C"};  // the first one there is, unless told otherwise
 
 class K2Processor : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -31,8 +33,12 @@ public:
     juce::String message();  // why there is no engine, or what is wrong with the memory; empty when all is well
     bool setRomFolder(const juce::File& folder, juce::String& err);
     juce::File romFolder();
-    void restartMachine();  // power off and on; the memory stays
-    void eraseMemory();     // back to factory memory
+    juce::String os();                       // of the machine now running; empty: none
+    bool hasOs(const juce::String& os);      // its ROM files were there at the last start
+    void setOs(const juce::String& os);      // power off, and on with the other one; each has its own memory
+    void restartMachine();  // power off and on; the memory and the samples stay
+    void eraseMemory();     // back to factory memory, without samples
+    Drives& drives() { return drives_; }
     juce::AudioProcessorValueTreeState& params() { return params_; }
     juce::PropertiesFile& settings() { return settings_; }
     bool isStandalone() const { return standalone_; }
@@ -62,12 +68,22 @@ public:
 private:
     using Bytes = std::vector<uint8_t>;
     static BusesProperties buses();
-    // ram empty: the project's, the memory file's, or the factory's (its file's, if not given). stateLock_ is held
-    void start(Bytes ram, Bytes factory = {});
-    void makeFactoryRam(k2::Roms roms);
-    Bytes currentRam();
+    struct Memory {
+        juce::String os;
+        Bytes ram;
+        std::vector<int16_t> samples;
+        uint32_t writes = 0;  // Machine::sampleWrites() at that time
+    };
+    using Found = std::map<juce::String, Bytes>;  // ROM files by their names in rom_id.h
+    // No ram: the project's memory, the one in the file, or the factory's. stateLock_ is held for all of these
+    void start(Memory memory);
+    Memory fromProject(const juce::String& os);
+    Memory fromFile(const juce::String& os);
+    Bytes factoryRam(const juce::String& os);
+    void makeFactoryRam(k2::Roms roms, juce::String os);
+    Memory current(bool withSamples);  // of the machine now running; empty when there is none
     bool saveMemory();
-    juce::File file(const char* name) const { return folder_.getChildFile(name); }
+    juce::File file(const char* kind, const juce::String& os) const { return folder_.getChildFile(juce::String(kind) + "-" + os + ".nv"); }
 
     const bool standalone_;
     const juce::File folder_;
@@ -84,7 +100,13 @@ private:
     juce::String triedFolder_;        // without all ROMs in it
     bool unread_ = false;             // the memory file is there but could not be read: hands off
     juce::String message_, note_;     // what stops the engine; what the user should know about the memory
-    juce::String projectOs_, projectMemory_;  // as the project had it, while no engine holds it
+    juce::String projectOs_, projectMemory_, projectSamples_;  // as the project had it, while no engine holds it
+    juce::String wantedOs_, os_;                // the choice, or empty; what the engine runs
+    juce::StringArray there_;                   // the versions with all their ROMs
+    std::map<juce::String, Bytes> factory_;     // made in this session
+    std::map<juce::String, Memory> resting_;    // plugin: the memory of the OS not running now, for this session
+    juce::String packed_;                       // the samples as the project gets them, packed when
+    uint32_t packedAt_ = 0;                     // sampleWrites() was this; in the standalone, of its file
     std::thread worker_;
     bool working_ = false;
     double rate_ = 48000;
@@ -93,4 +115,5 @@ private:
     std::unique_ptr<k2::app::Engine> engine_;
     k2::app::HostClock clock_;
     juce::MidiBuffer in_, out_;
+    Drives drives_;  // after the engine that it serves
 };

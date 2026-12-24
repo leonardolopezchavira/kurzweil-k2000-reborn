@@ -10,6 +10,7 @@
 #include "Processor.h"
 #include "check.h"
 #include "k2_firmware.h"
+#include "sample_file.h"
 
 namespace {
 
@@ -25,7 +26,11 @@ struct Folder {
 #endif
         if (!ready) return;
         dir.getChildFile("settings.xml").replaceWithText("<PROPERTIES><VALUE name=\"romFolder\" val=\"" + juce::File(K2_ROM_DIR).getFullPathName() + "\"/></PROPERTIES>");
+        factories();
+    }
+    void factories() {
         dir.getChildFile("factory-1.0C.nv").replaceWithData(savedRam().data(), savedRam().size());
+        dir.getChildFile("factory-3.87C.nv").replaceWithData(savedRam387().data(), savedRam387().size());
     }
     ~Folder() { dir.deleteRecursively(); }
     juce::File dir;
@@ -105,13 +110,83 @@ bool waitUntil(const std::function<bool()>& done, int ms) {
 
 }  // namespace
 
+namespace {
+
+// A ROM folder with the files of one version only.
+juce::File romsOf(const Folder& f, const juce::String& os) {
+    const auto dir = f.dir.getChildFile("roms " + os);
+    dir.createDirectory();
+    for (const auto& r : juce::File(K2_ROM_DIR).findChildFiles(juce::File::findFiles, false))
+        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
+    return dir;
+}
+void useRoms(const Folder& f, const juce::File& dir) {
+    f.dir.getChildFile("settings.xml").replaceWithText("<PROPERTIES><VALUE name=\"romFolder\" val=\"" + dir.getFullPathName() + "\"/></PROPERTIES>");
+}
+
+void press(K2Processor& p, Button b, int blocks = 20) {
+    for (int down : {1, 0}) {
+        p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Button, uint8_t(b), int16_t(down)}); });
+        play(p, down ? 10 : blocks);
+    }
+}
+bool shows(K2Processor& p, const char* text, int seconds = 10) {
+    for (int i = 0; i < seconds * 10; ++i) {
+        if (screen(p).find(text) != std::string::npos) return true;
+        play(p, 10);
+    }
+    std::printf("  no \"%s\":\n%s", text, screen(p).c_str());
+    return false;
+}
+void toDrive(K2Processor& p, int clicks) {  // on the Disk page of v3.87C: 0 floppy, 1 and 2 SCSI 0 and 1
+    press(p, Button::Disk);
+    if (clicks) p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Wheel, 0, int16_t(clicks)}); });
+    play(p, 170);
+}
+void loadFirst(K2Processor& p, const char* name) {
+    press(p, Button::Soft2);
+    CHECK(shows(p, name));
+    press(p, Button::Soft5);
+    CHECK(shows(p, "Load this file as:"));
+    press(p, Button::Soft5);
+    CHECK(shows(p, "Append"));
+    press(p, Button::Soft5);
+    CHECK(shows(p, "DiskMode", 30));
+    play(p, 100);
+}
+void program200(K2Processor& p) {
+    press(p, Button::Program);
+    for (Button b : {Button::Digit2, Button::Digit0, Button::Digit0, Button::Enter}) press(p, b);
+    play(p, 50);
+}
+float sound(K2Processor& p, int key = 60) {
+    play(p, 50, {{0, note(true, key)}});  // the first one after power-on is louder: the effects unit is still settling
+    play(p, 100, {{0, note(false, key)}});
+    const float peak = loudest(play(p, 50, {{0, note(true, key)}}));
+    play(p, 100, {{0, note(false, key)}});
+    return peak;
+}
+juce::File write(const Folder& f, const char* name, const std::vector<uint8_t>& data) {
+    const auto file = f.dir.getChildFile(name);
+    file.getParentDirectory().createDirectory();
+    file.replaceWithData(data.data(), data.size());
+    return file;
+}
+std::vector<uint8_t> disk(const std::vector<k2::app::DosFile>& files, uint32_t sectors = 0) {
+    std::string err;
+    return k2::app::dosDisk(files, sectors, err);
+}
+std::vector<uint8_t> read(const juce::File& f) { return readFile(f.getFullPathName().toStdString()); }
+
+}  // namespace
+
 TEST(app_parameters) {
     Folder f(false);
     K2Processor p(false);
     juce::StringArray ids;
     for (auto* x : p.getParameters()) ids.add(dynamic_cast<juce::AudioProcessorParameterWithID*>(x)->paramID);
     CHECK(ids.joinIntoString(" ") == "volume pitchWheel modWheel dataSlider pressure controlPedal footSwitch1 footSwitch2");
-    CHECK(get(p, "volume") == 1 && get(p, "pitchWheel") == .5f);
+    CHECK(std::abs(get(p, "volume") - .8f) < 1e-6f && get(p, "pitchWheel") == .5f);
     for (int i = 2; i < 8; ++i) CHECK(p.getParameters()[i]->getValue() == 0);
 }
 
@@ -127,18 +202,25 @@ TEST(app_buses) {
     CHECK(p.setBusesLayout(layout));
     CHECK_EQ(p.getTotalNumOutputChannels(), 6);
     p.prepareToPlay(48000, 480);
+    for (int bus : {2, 4}) layout.outputBuses.set(bus, juce::AudioChannelSet::stereo());
+    CHECK(p.setBusesLayout(layout));
+    p.prepareToPlay(48000, 480);
     set(p, "volume", .5f);
-    play(p, 1);
+    play(p, 4);
     const auto all = play(p, 50, {{0, note(true)}});
-    double wrong = 0, c = 0, a = 0;
+    double wrong = 0, loud[5] = {};
     for (size_t b = 1; b < 50; ++b)
         for (size_t i = 0; i < 480; ++i) {
-            const float* x = &all[b * 6 * 480 + i];
-            wrong = std::max(wrong, std::abs(double(x[0]) - (x[2 * 480] + x[4 * 480]) / 16.));  // Mix is all pairs; this program is on A
-            a = std::max(a, std::abs(double(x[2 * 480])));
-            c = std::max(c, std::abs(double(x[4 * 480])));
+            const float* x = &all[b * 10 * 480 + i];
+            double sum = 0;
+            for (size_t bus = 1; bus < 5; ++bus) {
+                sum += double(x[bus * 2 * 480]);
+                loud[bus] = std::max(loud[bus], std::abs(double(x[bus * 2 * 480])));
+            }
+            wrong = std::max(wrong, std::abs(double(x[0]) - sum / 16));  // Mix is all pairs
         }
-    CHECK(a > .01 && c == 0 && wrong < 1e-6);
+    std::printf("  A %g, B %g, C %g, D %g; the mix is off by %g\n", loud[1], loud[2], loud[3], loud[4], wrong);
+    CHECK(loud[1] > .01 && wrong < 1e-6);
     layout.outputBuses.set(0, juce::AudioChannelSet::mono());
     CHECK(!p.checkBusesLayoutSupported(layout));
 }
@@ -157,7 +239,7 @@ TEST(app_first_start) {
     CHECK(juce::Time::getMillisecondCounter() - t < 1000);
     CHECK(p.message().contains("First start"));
     CHECK(waitUntil([&] { return started(p); }, 30000));
-    CHECK(p.message().isEmpty() && f.dir.getChildFile("factory-1.0C.nv").getSize() == 0x42000);
+    CHECK(p.message().isEmpty() && f.dir.getChildFile("factory-3.87C.nv").getSize() == 0x102000);
     CHECK(loudest(play(p, 50, {{0, note(true)}})) > .003f);
     t = juce::Time::getMillisecondCounter();
     K2Processor again(false);
@@ -183,7 +265,7 @@ TEST(app_state_round_trip) {
     K2Processor a(false), b(false);
     a.prepareToPlay(48000, 480);
     set(a, "modWheel", .5f);
-    play(a, 150, {{0, juce::MidiMessage::programChange(1, 84)}, {0, juce::MidiMessage::programChange(10, 24)}});
+    play(a, 150, {{0, juce::MidiMessage::programChange(1, 84)}, {0, juce::MidiMessage::programChange(10, 25)}});
     CHECK_EQ(std::atoi(chosen(a).c_str()), 84);
     const auto state = stateOf(a);
     std::printf("  %d bytes\n", int(state.getSize()));
@@ -197,7 +279,7 @@ TEST(app_state_round_trip) {
         for (int down : {1, 0}) b.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Button, uint8_t(Button::ChanUp), int16_t(down)}); });
         play(b, 30);
     }
-    CHECK(screen(b).find("Channel:10") != std::string::npos && std::atoi(chosen(b).c_str()) == 24);
+    CHECK(screen(b).find("Channel:10") != std::string::npos && std::atoi(chosen(b).c_str()) == 25);
 }
 
 TEST(app_state_that_cannot_be_used) {  // saved again, the memory is the same, letter for letter
@@ -207,7 +289,7 @@ TEST(app_state_that_cannot_be_used) {  // saved again, the memory is the same, l
     a.prepareToPlay(48000, 480);
     play(a, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
     const auto good = stateOf(a);
-    CHECK(memoryIn(good).startsWith("1.0C:") && memoryIn(good).length() > 1000);
+    CHECK(memoryIn(good).startsWith("3.87C:") && memoryIn(good).length() > 1000);
     {
         Folder empty(false);
         K2Processor b(false);
@@ -362,7 +444,7 @@ TEST(app_daw_clock) {
 TEST(app_memory_file) {
     if (noRoms()) return;
     Folder f;
-    const auto file = f.dir.getChildFile("memory-1.0C.nv");
+    const auto file = f.dir.getChildFile("memory-3.87C.nv");
     {
         K2Processor p(true);
         p.prepareToPlay(48000, 480);
@@ -370,7 +452,7 @@ TEST(app_memory_file) {
         CHECK(memoryIn(stateOf(p)).isEmpty());  // the file is its place
         CHECK(!file.exists());
     }
-    CHECK_EQ(file.getSize(), 0x42000);
+    CHECK_EQ(file.getSize(), 0x102000);
     {
         K2Processor p(true);
         p.prepareToPlay(48000, 480);
@@ -384,13 +466,13 @@ TEST(app_memory_file) {
         p.prepareToPlay(48000, 480);
         CHECK(started(p) && p.message().contains(".old"));
     }
-    CHECK(f.dir.getChildFile("memory-1.0C.nv.old").loadFileAsString() == "short" && file.getSize() == 0x42000);
+    CHECK(f.dir.getChildFile("memory-3.87C.nv.old").loadFileAsString() == "short" && file.getSize() == 0x102000);
 }
 
 TEST(app_folder_chosen_in_another_instance) {
     if (noRoms()) return;
     Folder f(false);
-    f.dir.getChildFile("factory-1.0C.nv").replaceWithData(savedRam().data(), savedRam().size());
+    f.factories();
     K2Processor a(false), b(false);
     for (auto* p : {&a, &b}) p->prepareToPlay(48000, 480);
     b.timerCallback();
@@ -406,10 +488,11 @@ TEST(app_never_goes_to_sleep) {  // the machine runs, and its panel works, witho
     CHECK(std::isinf(K2Processor(false).getTailLengthSeconds()));
 }
 
+#ifdef _WIN32
 TEST(app_second_window) {
     if (noRoms()) return;
     Folder f;
-    const auto file = f.dir.getChildFile("memory-1.0C.nv");
+    const auto file = f.dir.getChildFile("memory-3.87C.nv");
     std::string first, second;
     {
         K2Processor p(true);
@@ -417,7 +500,7 @@ TEST(app_second_window) {
         play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
         for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
         CHECK(file.exists());
-        std::thread([&] {  // the lock belongs to a thread, so another one stands in for the other program
+        std::thread([&] {  // on Windows the lock belongs to a thread, so another one stands in for the other program
             {
                 K2Processor q(true);
                 q.prepareToPlay(48000, 480);
@@ -435,12 +518,11 @@ TEST(app_second_window) {
     CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
 }
 
-#ifdef _WIN32
 TEST(app_memory_file_in_use) {  // by a backup program, say: it is not touched
     if (noRoms()) return;
     Folder f;
-    const auto file = f.dir.getChildFile("memory-1.0C.nv");
-    auto mine = savedRam();
+    const auto file = f.dir.getChildFile("memory-3.87C.nv");
+    auto mine = savedRam387();
     mine[100] ^= 0xFF;
     file.replaceWithData(mine.data(), mine.size());
     {
@@ -461,7 +543,7 @@ TEST(app_memory_file_in_use) {  // by a backup program, say: it is not touched
 TEST(app_first_start_everything_wrong) {  // unreadable project memory arrives while the factory's is made, and that can't be saved
     if (noRoms()) return;
     Folder f;
-    const auto factory = f.dir.getChildFile("factory-1.0C.nv");
+    const auto factory = f.dir.getChildFile("factory-3.87C.nv");
     factory.deleteFile();
     factory.getChildFile("in the way").create();
     K2Processor p(false);
@@ -469,13 +551,13 @@ TEST(app_first_start_everything_wrong) {  // unreadable project memory arrives w
     CHECK(p.message().contains("First start"));
     juce::XmlElement xml("K2000Reborn");
     auto* m = xml.createNewChildElement("MEMORY");
-    m->setAttribute("os", "1.0C");
+    m->setAttribute("os", "3.87C");
     m->addTextElement("nonsense");
     juce::MemoryBlock state;
     juce::AudioProcessor::copyXmlToBinary(xml, state);
     load(p, state);
     CHECK(waitUntil([&] { return started(p); }, 30000));
-    CHECK(p.message().contains("damaged") && memoryIn(stateOf(p)) == "1.0C:nonsense");
+    CHECK(p.message().contains("damaged") && memoryIn(stateOf(p)) == "3.87C:nonsense");
 }
 
 TEST(app_vst3_loads) {
@@ -677,6 +759,7 @@ TEST(app_panel_controls) {
     p.addListener(&gestures);
     const struct { const char* id; float by, value; } drags[] = {
         {"volume", 80, .5f}, {"dataSlider", -40, .25f}, {"modWheel", -70, .5f}, {"controlPedal", -500, 1}, {"modWheel", 500, 0}};
+    set(p, "volume", 1);
     int n = 0;
     for (const auto& d : drags) {
         m.down(middle(d.id));
@@ -817,6 +900,12 @@ TEST(app_panel_messages) {
     for (int x = 130; x < 650 && !text; ++x) text = image.getPixelAt(x, 134).getBrightness() < .5f;
     CHECK(text && p.message().contains("ROM"));
     Mouse m(panel);
+    juce::String err;
+    CHECK(p.drives().insertFiles({write(f, "x.krz", {1})}, err));
+    const auto slot = [&] { return brightness(painted(panel), juce::Rectangle<int>(60, 12).withCentre({985, 540})); };
+    const float empty = slot();
+    panel.timerCallback();
+    CHECK(slot() != empty);
     CHECK(!panel.settingsPage().isVisible());
     m.down(middle("settings"));
     m.up();
@@ -829,6 +918,387 @@ TEST(app_panel_remembers_its_size) {
     { Panel(p).setSize(900, 420); }
     Panel again(p);
     CHECK(again.getWidth() == 900 && again.getHeight() == 420);
+}
+
+// Saved by the stage 4 build: version, parameters and MEMORY, nothing else.
+TEST(app_old_project) {
+    if (noRoms()) return;
+    Folder f;
+    juce::MemoryBlock old;
+    std::string program;
+    {
+        useRoms(f, romsOf(f, "1.0C"));
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "1.0C" && p.hasOs("1.0C") && !p.hasOs("3.87C"));
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+        program = chosen(p);
+        const auto now = stateOf(p);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary(now.getData(), int(now.getSize()));
+        xml->deleteAllChildElementsWithTagName("DISKS");
+        for (auto* e : xml->getChildByName("PARAMETERS")->getChildIterator())
+            if (e->getStringAttribute("id") == "volume") e->setAttribute("value", 1.0);
+        CHECK(!xml->getChildByName("SAMPLES"));
+        juce::AudioProcessor::copyXmlToBinary(*xml, old);
+    }
+    useRoms(f, juce::File(K2_ROM_DIR));  // both versions
+    {
+        K2Processor p(false);
+        load(p, old);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "1.0C" && p.message().isEmpty() && chosen(p) == program && get(p, "volume") == 1);
+        CHECK(memoryIn(stateOf(p)).startsWith("1.0C:"));
+    }
+    useRoms(f, romsOf(f, "3.87C"));  // its version is missing
+    {
+        K2Processor p(false);
+        load(p, old);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C" && p.message().contains("OS 1.0C") && p.message().contains("stays in the project"));
+        play(p, 50);
+        CHECK(memoryIn(stateOf(p)) == memoryIn(old));
+    }
+}
+
+TEST(app_os_choice) {
+    if (noRoms()) return;
+    Folder f;
+    for (const char* os : {"1.0C", "3.87C"}) {
+        useRoms(f, romsOf(f, os));
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == os && started(p));
+    }
+    juce::String err;
+    const auto none = f.dir.getChildFile("roms 1.0C");
+    none.getChildFile("eng_hi.bin").deleteFile();
+    none.getChildFile("fx.bin").deleteFile();
+    {
+        K2Processor p(false);
+        CHECK(!p.setRomFolder(none, err));
+        CHECK(err.contains("fx") && err.contains("eng387_hi, eng387_lo (for OS v3.87C) or eng_hi (for OS v1.0C)"));
+    }
+    useRoms(f, juce::File(K2_ROM_DIR));
+    // The standalone app of stage 4 leaves memory-1.0C.nv behind.
+    auto mine = savedRam();
+    write(f, "memory-1.0C.nv", mine);
+    {
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C");
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+        const auto newer = chosen(p);
+        p.setOs("1.0C");
+        CHECK(p.os() == "1.0C" && std::atoi(chosen(p).c_str()) == 1);
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 5)}});
+        const auto older = chosen(p);
+        p.setOs("3.87C");
+        CHECK(p.os() == "3.87C" && chosen(p) == newer);
+        p.setOs("1.0C");
+        CHECK(chosen(p) == older && p.message().isEmpty());
+    }
+    {
+        K2Processor p(true);  // the choice stays
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "1.0C" && std::atoi(chosen(p).c_str()) == 5);
+    }
+    K2Processor p(false);  // but not for new plugins; and theirs keep both memories while they are open
+    p.prepareToPlay(48000, 480);
+    CHECK(p.os() == "3.87C");
+    play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+    p.setOs("1.0C");
+    CHECK(p.os() == "1.0C" && memoryIn(stateOf(p)).startsWith("1.0C:"));
+    p.setOs("3.87C");
+    CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+}
+
+// The old version runs on while the other one's first memory is made, and its own must not end up under the new name.
+TEST(app_os_first_start_while_running) {
+    if (noRoms()) return;
+    Folder f;
+    f.dir.getChildFile("factory-1.0C.nv").deleteFile();
+    K2Processor p(true);
+    p.prepareToPlay(48000, 480);
+    p.setOs("1.0C");
+    CHECK(p.message().contains("First start") && p.os() == "3.87C");
+    for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
+    CHECK(!f.dir.getChildFile("memory-1.0C.nv").exists());
+    CHECK(waitUntil([&] { return p.os() == "1.0C"; }, 30000) && p.message().isEmpty());
+    p.setOs("3.87C");
+    CHECK(p.os() == "3.87C" && f.dir.getChildFile("memory-1.0C.nv").getSize() == 0x42000);
+}
+
+TEST(app_drives) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto image = write(f, "one.img", disk({{"NEWFILE.KRZ", sampleFile()}}));
+    const auto before = read(image);
+    juce::MemoryBlock state;
+    {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        auto& d = p.drives();
+        CHECK(!d.insert(k2::Drive::Scsi0, f.dir.getChildFile("no.img"), err) && err.contains("no.img"));
+        CHECK(!d.insert(k2::Drive::Floppy, image, err) && err.contains("not a floppy"));
+        CHECK(!d.insert(k2::Drive::Scsi0, write(f, "bad.img", std::vector<uint8_t>(1000)), err) && err.contains("1000 bytes"));
+        CHECK(d.text(k2::Drive::Scsi0).isEmpty());
+        CHECK(d.insert(k2::Drive::Scsi0, image, err) && d.text(k2::Drive::Scsi0) == "one.img");
+        CHECK(d.insert(k2::Drive::Scsi0, image, err) && d.text(k2::Drive::Scsi0) == "one.img");  // again: still for writing
+        toDrive(p, 1);
+        loadFirst(p, "NEWFILE");
+        program200(p);
+        CHECK(sound(p) > .01f);
+        {
+            K2Processor second(false);  // the same image in another instance
+            second.drives().insert(k2::Drive::Scsi1, image, err);
+            CHECK(second.drives().text(k2::Drive::Scsi1) == "one.img (read only)");
+        }
+        d.eject(k2::Drive::Scsi0);
+        CHECK(d.text(k2::Drive::Scsi0).isEmpty());
+        d.insert(k2::Drive::Scsi0, image, err);
+        const auto floppy = f.dir.getChildFile("new.img");
+        CHECK(d.createEmpty(k2::Drive::Floppy, floppy, err) && floppy.getSize() == 1474560);
+        CHECK(!d.createEmpty(k2::Drive::Scsi1, floppy, err) && err.contains("exists"));
+        // The OS saves on it, and the file has it.
+        toDrive(p, -1);
+        CHECK(shows(p, "Floppy"));
+        press(p, Button::Soft3);
+        CHECK(shows(p, "Save selection:"));
+        press(p, Button::Soft5);
+        for (int i = 0; i < 6 && screen(p).find("Save as:") == std::string::npos; ++i) press(p, Button::Soft5, 50);  // dependent objects?
+        CHECK(shows(p, "Save as:"));
+        press(p, Button::Soft5);
+        CHECK(shows(p, "Use current directory"));
+        press(p, Button::Soft5);
+        CHECK(shows(p, "DiskMode", 60));
+        CHECK(dosFiles(read(floppy)).count("NEWFILE KRZ") == 1);
+        state = stateOf(p);
+    }
+    CHECK(read(image) == before);  // read only by the OS: not a byte changed
+    image.moveFileTo(f.dir.getChildFile("moved.img"));
+    K2Processor p(false);
+    load(p, state);
+    p.prepareToPlay(48000, 480);
+    CHECK(started(p) && p.message().contains("one.img") && p.message().contains("not found"));
+    CHECK(p.drives().text(k2::Drive::Floppy) == "new.img" && p.drives().text(k2::Drive::Scsi0).isEmpty());
+    f.dir.getChildFile("moved.img").moveFileTo(image);
+    K2Processor again(false);
+    load(again, stateOf(p));  // saved meanwhile, it still knows the disk
+    CHECK(again.drives().text(k2::Drive::Scsi0) == "one.img" && again.message().isEmpty() == started(again));
+    again.drives().eject(k2::Drive::Scsi0);
+    image.setReadOnly(true);
+    CHECK(again.drives().insert(k2::Drive::Scsi0, image, err) && again.drives().text(k2::Drive::Scsi0) == "one.img (read only)");
+    image.setReadOnly(false);
+    again.drives().eject(k2::Drive::Scsi0);
+#ifdef _WIN32
+    std::FILE* held = _fsopen(image.getFullPathName().toRawUTF8(), "r+b", _SH_DENYRW);
+    CHECK(held && !again.drives().insert(k2::Drive::Scsi0, image, err) && err.contains("could not be opened"));
+    if (held) std::fclose(held);
+#endif
+}
+
+// A CD as .iso, as raw sectors behind a .cue written elsewhere, and what isn't one.
+TEST(app_cd) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    auto iso = disk({{"NEWFILE.KRZ", sampleFile()}});
+    iso.resize((iso.size() + 2047) / 2048 * 2048);
+    std::vector<uint8_t> raw;
+    for (size_t s = 0; s < iso.size(); s += 2048) {
+        std::vector<uint8_t> sector(2352, 0xFF);
+        sector[0] = sector[11] = 0;
+        sector[15] = 1;
+        std::copy_n(iso.begin() + std::ptrdiff_t(s), 2048, sector.begin() + 16);
+        raw.insert(raw.end(), sector.begin(), sector.end());
+    }
+    write(f, "Disc.BIN", raw);
+    const auto cue = f.dir.getChildFile("disc.cue");
+    cue.replaceWithText("FILE \"D:\\Rips\\disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n");
+    for (const auto& file : {write(f, "disc.iso", iso), cue}) {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.drives().insert(k2::Drive::Scsi1, file, err));
+        CHECK(p.drives().text(k2::Drive::Scsi1) == file.getFileName());
+        toDrive(p, 2);
+        loadFirst(p, "NEWFILE");
+        program200(p);
+        CHECK(sound(p) > .01f);
+    }
+    K2Processor p(false);
+    cue.replaceWithText("nothing");
+    CHECK(!p.drives().insert(k2::Drive::Scsi1, cue, err) && err.contains("no image"));
+    cue.replaceWithText("FILE \"gone.bin\" BINARY");
+    CHECK(!p.drives().insert(k2::Drive::Scsi1, cue, err) && err.contains("gone.bin"));
+    CHECK(!p.drives().insert(k2::Drive::Floppy, f.dir.getChildFile("disc.iso"), err));
+}
+
+TEST(app_drop_files) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto a = write(f, "a.krz", sampleFile()), text = write(f, "notes.txt", {1, 2, 3});
+    write(f, "sub/deep/b.KRZ", sampleFile(3000));
+    write(f, "sub/c.krz", sampleFile(3000));
+    const auto umlaut = f.dir.getChildFile(juce::String::fromUTF8("K\xc3\xa4se mit sehr langem Namen.krz"));
+    a.copyFileTo(umlaut);
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    CHECK(!p.drives().drop({write(f, "x/readme.doc", {1})
+                               .getParentDirectory()}, err) && err.contains("No K2000 files"));
+    err = {};
+    CHECK(p.drives().drop({umlaut, a, f.dir.getChildFile("sub"), text}, err));
+    CHECK(err.contains("notes.txt") && !err.contains("b.KRZ"));
+    CHECK(p.drives().text(k2::Drive::Scsi1) == "4 files");
+    toDrive(p, 2);
+    press(p, Button::Soft2);
+    CHECK(shows(p, "/4") && shows(p, "A        .KRZ") && shows(p, "B        .KRZ"));
+    err = {};
+    const auto state = stateOf(p);
+    CHECK(p.drives().drop({a}, err) && err.isEmpty() && p.drives().text(k2::Drive::Scsi1) == "a.krz");
+    CHECK(p.drives().drop({write(f, "floppy.img", disk({}, 2880))}, err) && p.drives().text(k2::Drive::Floppy) == "floppy.img");
+    K2Processor q(false);
+    a.deleteFile();
+    load(q, state);
+    CHECK(q.drives().text(k2::Drive::Scsi1) == "3 files" && q.drives().problem().contains("a.krz"));
+}
+
+TEST(app_samples_in_project) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto a = write(f, "newfile.krz", sampleFile());
+    const auto samplesIn = [](const juce::MemoryBlock& state) {
+        const auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
+        const auto* s = xml->getChildByName("SAMPLES");
+        return s ? s->getAllSubText() : juce::String();
+    };
+    float before = 0;
+    juce::MemoryBlock state;
+    for (bool standalone : {false, true}) {
+        K2Processor p(standalone);
+        p.prepareToPlay(48000, 480);
+        play(p, 50);
+        CHECK(samplesIn(stateOf(p)).isEmpty());
+        CHECK(p.drives().insertFiles({a}, err));
+        toDrive(p, 2);
+        loadFirst(p, "NEWFILE");
+        program200(p);
+        before = sound(p);
+        CHECK(before > .01f);
+        if (standalone) break;
+        state = stateOf(p);
+        const auto packed = samplesIn(state);
+        std::printf("  project of %d KB, %d of it samples\n", int(state.getSize() / 1024), int(packed.length() / 1024));
+        CHECK(packed.length() > 1000 && samplesIn(stateOf(p)) == packed);
+        p.restartMachine();
+        CHECK(std::abs(sound(p) / before - 1) < .02f && samplesIn(stateOf(p)) == packed);
+        p.setOs("1.0C");
+        CHECK(samplesIn(stateOf(p)).isEmpty());
+        p.setOs("3.87C");
+        CHECK(std::abs(sound(p) / before - 1) < .02f);
+    }
+    CHECK_EQ(f.dir.getChildFile("samples-3.87C.nv").getSize() / 2, 40002);
+    {
+        K2Processor q(false);
+        load(q, state);
+        q.prepareToPlay(48000, 480);
+        CHECK(std::abs(sound(q) / before - 1) < .02f);
+        CHECK(samplesIn(stateOf(q)) == samplesIn(state));
+        auto xml = juce::AudioProcessor::getXmlFromBinary(state.getData(), int(state.getSize()));
+        auto* s = xml->getChildByName("SAMPLES");
+        const auto text = s->getAllSubText();
+        s->deleteAllTextElements();
+        s->addTextElement("?" + text.substring(1, 300));
+        juce::MemoryBlock damaged;
+        juce::AudioProcessor::copyXmlToBinary(*xml, damaged);
+        load(q, damaged);
+        CHECK(started(q) && q.message().contains("damaged") && samplesIn(stateOf(q)) == samplesIn(damaged) && memoryIn(stateOf(q)) == memoryIn(damaged));
+    }
+    K2Processor q(true);  // from the files
+    q.prepareToPlay(48000, 480);
+    CHECK(q.message().isEmpty() && std::abs(sound(q) / before - 1) < .02f);
+    const auto kept = f.dir.getChildFile("samples-3.87C.nv");
+    const auto time = kept.getLastModificationTime();
+    juce::Thread::sleep(20);
+    for (int i = 0; i < 30; ++i) q.timerCallback();
+    CHECK(kept.getLastModificationTime() == time);  // not written again
+    q.eraseMemory();
+    CHECK(!kept.exists() && sound(q) > .001f);
+}
+
+// 24 voices and a load at 128 frames; run by hand on a quiet computer too.
+TEST(app_no_late_blocks) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    K2Processor p(false);
+    p.prepareToPlay(48000, 128);
+    CHECK(p.drives().insert(k2::Drive::Scsi0, write(f, "big.img", disk({{"NEWFILE.KRZ", sampleFile(700000)}})), err));
+    toDrive(p, 1);
+    press(p, Button::Soft2);
+    CHECK(shows(p, "NEWFILE"));
+    press(p, Button::Soft5);
+    CHECK(shows(p, "Load this file as:"));
+    press(p, Button::Soft5);
+    CHECK(shows(p, "Append"));
+    p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Button, uint8_t(Button::Soft5), 1}); });
+    juce::AudioBuffer<float> audio(2, 128);
+    std::vector<double> times;
+    bool loaded = false;
+    const auto from = juce::Time::getHighResolutionTicks();
+    for (int b = 0; b < 40 * 375 && !loaded; ++b) {
+        juce::MidiBuffer midi;
+        if (b % 750 == 0)
+            for (int k = 0; k < 24; ++k) midi.addEvent(note(true, 40 + 2 * k), 0);
+        if (b == 40) p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Button, uint8_t(Button::Soft5), 0}); });
+        if (b % 13 == 0) stateOf(p);  // the DAW saves meanwhile
+        const auto start = juce::Time::getHighResolutionTicks();
+        p.processBlock(audio, midi);
+        times.push_back(1000 * juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start));
+        while (juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - from) < b * 128 / 48000.) juce::Thread::yield();
+        if (b > 400 && b % 50 == 0) loaded = screen(p).find("DiskMode") != std::string::npos;
+    }
+    CHECK(loaded && times.size() > 500);
+    std::sort(times.begin(), times.end());
+    std::printf("  %d blocks, half under %.2f ms, longest %.2f of 2.67\n", int(times.size()), times[times.size() / 2], times.back());
+    CHECK(times[times.size() * 999 / 1000] < 2.67);  // other checks run beside this one
+}
+
+TEST(app_offline_render_waits) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto image = write(f, "big.img", disk({{"NEWFILE.KRZ", sampleFile(300000)}}));
+    std::vector<float> audio[2];
+    std::vector<uint32_t> progress[2];
+    for (int run : {0, 1}) {
+        K2Processor p(false);
+        p.setNonRealtime(true);
+        p.prepareToPlay(48000, run ? 480 : 4800);
+        CHECK(p.drives().insert(k2::Drive::Scsi0, image, err));
+        int b = 0;
+        const auto go = [&](int blocks) { for (int i = 0; i < blocks; ++i, ++b) { const auto x = play(p, run ? 10 : 1, {}, run ? 480 : 4800); (void)x; } };
+        const auto tap = [&](Button key) {
+            for (int down : {1, 0}) {
+                p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Button, uint8_t(key), int16_t(down)}); });
+                go(4);
+            }
+        };
+        tap(Button::Disk);
+        p.withEngine([&](k2::app::Engine& e) { e.post({k2::app::PanelEvent::Wheel, 0, 1}); });
+        go(20);
+        for (Button key : {Button::Soft2, Button::Soft5, Button::Soft5}) tap(key), go(10);
+        CHECK(shows(p, "Append"));
+        const auto written = [&] { uint32_t n = 0; p.withEngine([&](k2::app::Engine& e) { n = e.machine().sampleWrites(); }); return n; };
+        const uint32_t before = written();
+        tap(Button::Soft5);
+        for (int i = 0; i < 40; ++i) go(1), progress[run].push_back(written() - before);
+        audio[run] = play(p, run ? 100 : 10, {{0, note(true)}}, run ? 480 : 4800);
+    }
+    CHECK(progress[0] == progress[1] && progress[0].back() >= 300000);
+    CHECK(loudest(audio[0]) > .001f);
 }
 
 int main(int argc, char** argv) {

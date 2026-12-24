@@ -4,8 +4,10 @@
 #include <new>
 
 #include "app/engine.h"
+#include "app/image.h"
 #include "check.h"
 #include "k2_firmware.h"
+#include "sample_file.h"
 
 namespace {
 
@@ -117,6 +119,41 @@ TEST(rt_render_does_not_allocate) {
     CHECK_EQ(allocStop(), 0u);
     std::printf("  %d pictures, %d messages, loudest %.3f\n", pictures, sent, double(loudest));
     CHECK(pictures > 10 && sent > 50 && loudest > .01f);
+}
+
+TEST(rt_disks_do_not_allocate) {  // the directory of each drive, then a file from the last
+    using k2::app::PanelEvent;
+    std::string err;
+    auto e = k2::app::Engine::create(loadRoms(K2_ROM_DIR, "3.87C"), savedRam387(), {}, err);
+    if (!e) return std::printf("  skip: %s\n", err.c_str()), void();
+    DiskHost disks[3];
+    for (int d = 0; d < 3; ++d) {
+        disks[d].insert(k2::app::dosDisk({{"NEWFILE.KRZ", sampleFile(d ? 200000 : 40000)}}, d ? 0 : 2880, err));
+        e->machine().insert(k2::Drive(d), disks[d].medium);
+    }
+    std::vector<float> audio(2 * 480);
+    float* out[10] = {&audio[0], &audio[480]};
+    allocStart();
+    const auto run = [&](int blocks) {
+        while (blocks--) {
+            e->render(out, 480);
+            for (int d = 0; d < 3; ++d) disks[d].serve(e->machine().port(k2::Drive(d)));
+        }
+    };
+    const auto press = [&](Button b) {
+        for (int16_t down : {int16_t(1), int16_t(0)}) e->post({PanelEvent::Button, uint8_t(b), down}), run(12);
+        run(150);
+    };
+    press(Button::Disk);
+    for (int d = 0; d < 3; ++d) {
+        if (d) e->post({PanelEvent::Wheel, 0, 1}), run(150);
+        press(Button::Soft2);
+        if (d < 2) press(Button::Soft6);  // Cancel
+    }
+    for (int i = 0; i < 3; ++i) press(Button::Soft5);
+    CHECK_EQ(allocStop(), 0u);
+    std::printf("  runs read: %d, %d, %d\n", disks[0].reads, disks[1].reads, disks[2].reads);
+    CHECK(disks[0].reads > 0 && disks[1].reads > 0 && disks[2].reads > 0);
 }
 
 int main(int argc, char** argv) { return ens_test::run(argc, argv); }

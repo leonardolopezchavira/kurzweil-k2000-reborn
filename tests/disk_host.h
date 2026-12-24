@@ -13,7 +13,7 @@ struct DiskHost {
     std::vector<uint8_t> image;
     k2::Medium medium;
     bool broken = false;  // every request fails
-    int writes = 0;
+    int writes = 0, reads = 0;
 
     void insert(std::vector<uint8_t> v, bool readOnly = false, bool cd = false) {
         image = std::move(v);
@@ -31,6 +31,7 @@ struct DiskHost {
             ++writes;
             port.reply(true);
         } else {
+            ++reads;
             port.reply(true, &image[size_t(r.sector) * 512], n);
         }
         return true;
