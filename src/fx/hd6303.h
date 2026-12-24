@@ -9,6 +9,7 @@ class Hd6303 {
 public:
     std::function<uint8_t(uint16_t)> read;  // everything outside its own registers $00-$1F
     std::function<void(uint16_t, uint8_t)> write;
+    std::function<void(uint8_t)> port;      // port 1's outputs changed
     struct Regs {
         uint8_t a, b, cc;
         uint16_t x, sp, pc;

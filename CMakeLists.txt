@@ -30,7 +30,7 @@ add_library(k2_sound STATIC src/hobbes/microcode.cpp src/hobbes/hobbes.cpp src/c
 target_link_libraries(k2_sound PUBLIC ens_common)
 
 # The effects unit.
-add_library(k2_fx STATIC src/fx/hd6303.cpp)
+add_library(k2_fx STATIC src/fx/hd6303.cpp src/fx/fx_dsp.cpp src/fx/fx.cpp)
 target_link_libraries(k2_fx PUBLIC ens_common)
 
 # The K2000 around it.

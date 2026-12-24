@@ -46,6 +46,7 @@ uint8_t Hd6303::rd(uint16_t a) {
 void Hd6303::wr(uint16_t a, uint8_t v) {
     if (a >= 0x20) return write(a, v);
     own_[a] = v;
+    if (a == 0x02 && port) port(v);
     if (a == 0x0B || a == 0x0C) compare_ = false;
 }
 

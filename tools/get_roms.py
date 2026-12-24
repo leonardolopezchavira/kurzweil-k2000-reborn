@@ -1,4 +1,4 @@
-"""Collect the 13 ROM files the emulator needs: python get_roms.py <research roms folder> [out folder]"""
+"""Collect the 14 ROM files the emulator needs: python get_roms.py <research roms folder> [out folder]"""
 import hashlib, pathlib, sys, zipfile
 
 src = pathlib.Path(sys.argv[1])
@@ -25,27 +25,36 @@ def sample_rom(chip):
     return data
 
 
-def check(name, hi, lo, md5):
+def interleave(hi, lo):
     image = bytearray(len(hi) + len(lo))
     image[0::2], image[1::2] = hi, lo
+    return image
+
+
+def check(name, image, md5):
     got = hashlib.md5(image).hexdigest()
     if not got.startswith(md5):
         sys.exit(f"{name}: MD5 is {got}, expected {md5}...")
 
 
-zipped = src / "Kurzweil_K2000_v1.0_Calvin.zip"
-if not zipped.is_file():
-    sys.exit(f"missing {zipped}")
-with zipfile.ZipFile(zipped) as z:
-    eng_hi, eng_lo = z.read("V1.0_HI.BIN"), z.read("V1.0_LO.BIN")
+def unzip(name, *members):
+    if not (src / name).is_file():
+        sys.exit(f"missing {src / name}")
+    with zipfile.ZipFile(src / name) as z:
+        return [z.read(m) for m in members]
+
+
+eng_hi, eng_lo = unzip("Kurzweil_K2000_v1.0_Calvin.zip", "V1.0_HI.BIN", "V1.0_LO.BIN")
+(fx,) = unzip("Kurzweil-K2000-v3.54-_Janis_-OS-Audio-extra.zip", "KurzweilK2000/K2audio,v,4.BIN")
 su_hi, su_lo = one("k2000/*su_hi*v12ts*"), one("k2000/*su_lo*v12ts*")
 font = one("lm24014w_0101.bin")
-check("engine ROM", eng_hi, eng_lo, "a74c772b")
-check("setup ROM", su_hi, su_lo, "25c69a33")
+check("engine ROM", interleave(eng_hi, eng_lo), "a74c772b")
+check("setup ROM", interleave(su_hi, su_lo), "25c69a33")
+check("effects ROM", fx, "ff58bb86")
 if len(font) != 1024:
     sys.exit("lm24014w_0101.bin is not 1024 bytes")
 
-files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font}
+files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font, "fx": fx}
 files.update({f"pcm{c}": sample_rom(c) for c in ("1h", "1l", "2h", "2l", "3h", "3l", "4h", "4l")})
 out.mkdir(parents=True, exist_ok=True)
 for name, data in files.items():
