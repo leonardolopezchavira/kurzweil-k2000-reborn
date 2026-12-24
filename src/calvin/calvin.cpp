@@ -39,8 +39,10 @@ Calvin::Calvin(std::vector<int16_t> rom) : rom_(std::move(rom)), filter_(makeFil
 
 void Calvin::reset() {
     std::fill(words_.begin(), words_.end(), uint16_t(0));
-    for (Voice& v : voices_) v = Voice{};
-    unsupported_ = 0;
+    for (int n = 0; n < kVoices; ++n) {
+        voices_[n] = Voice{};
+        voices_[n].random = 0x9E3779B9u * uint32_t(n + 1);
+    }
 }
 
 uint16_t Calvin::read(uint32_t offset) const {
@@ -71,11 +73,39 @@ void Calvin::begin(Voice& v, const uint16_t* reg) {
     v.start = address(0);
     v.end = address(2);
     v.loop = address(4);
+    v.mode = reg[11] >> 1 & 3;
+    v.sounding = v.end < int64_t(rom_.size()) && v.loop <= v.end && v.start <= v.end && (v.mode != 1 || v.start >= v.loop);
+    if (v.mode == 1) {  // down from the start to the loop point, then again from the end
+        v.mirror = v.loop + v.end;
+        v.start = v.mirror - v.start;
+    } else if (v.mode == 2) {  // up to the end and down again; neither turning point is played twice
+        v.mirror = v.end;
+        v.end = std::max(v.end, 2 * v.end - v.loop - 1);
+    } else if (v.mode == 3) {
+        v.start = v.drawn = kTaps;
+        v.loop = 0;
+        v.end = UINT32_MAX;
+        v.sounding = true;
+    }
     v.position = uint64_t(v.start) << 32;
     v.looped = false;
-    const int mode = reg[11] >> 1 & 3;  // ponytail: reverse, bidirectional and noise are silent until stage 3
-    if (mode) ++unsupported_;
-    v.sounding = !mode && v.end < rom_.size() && v.loop <= v.end && v.start <= v.end;
+    if (v.mode == 3) draw(v);
+}
+
+// Random words up to the last one the filter needs. How the chip makes them is not known; these are Marsaglia's xorshift.
+void Calvin::draw(Voice& v) {
+    for (; int32_t(v.drawn - uint32_t(v.position >> 32)) <= kTaps / 2; ++v.drawn) {
+        v.random ^= v.random << 13;
+        v.random ^= v.random >> 17;
+        v.random ^= v.random << 5;
+        v.noise[v.drawn % kTaps] = int16_t(v.random >> 16);
+    }
+}
+
+int Calvin::word(const Voice& v, int64_t at) const {
+    if (v.mode == 3) return v.noise[at % kTaps];
+    if (v.mode == 1 || (v.mode == 2 && at > v.mirror)) at = (v.mode == 1 ? v.mirror : 2 * v.mirror) - at;
+    return rom_[size_t(at)];
 }
 
 int32_t Calvin::interpolate(const Voice& v) const {
@@ -89,7 +119,7 @@ int32_t Calvin::interpolate(const Voice& v) const {
         int64_t i = at + k;
         if (i > end) i = loop + (i - loop) % (end - loop + 1);
         else if (i < first) i = v.looped ? end - (end - i) % (end - loop + 1) : first;
-        sum += (row[k] + ((row[k + kTaps] - row[k]) * blend >> 23)) * rom_[size_t(i)];
+        sum += (row[k] + ((row[k + kTaps] - row[k]) * blend >> 23)) * word(v, i);
     }
     // 16-bit words to 2^31 full scale, less 6 dB: the level into the DSP that fits the recordings (NOTES.md)
     return int32_t(std::clamp<int64_t>(sum >> (kCoefBits - 15), INT32_MIN, INT32_MAX));
@@ -103,10 +133,11 @@ void Calvin::sample(int32_t out[kVoices]) {
         out[n] = interpolate(v);
         if (v.step < kRamp) v.rate = v.from + (v.to - v.from) * ++v.step / kRamp;
         v.position += uint64_t(v.rate);
-        while ((v.position >> 32) > v.end) {
+        while (int64_t(v.position >> 32) > v.end) {
             v.position -= uint64_t(v.end - v.loop + 1) << 32;
             v.looped = true;
         }
+        if (v.mode == 3) draw(v);
     }
 }
 

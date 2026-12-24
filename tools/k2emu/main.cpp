@@ -215,9 +215,6 @@ int main(int argc, char** argv) {
     }
     if (log) std::fclose(log);
     if (wav.isOpen() && !wav.close()) return fail("the WAV file could not be written");
-    if (m && m->calvin.unsupported())
-        std::fprintf(stderr, "k2emu: %u voices were silent: their playback mode (reverse, bidirectional or noise) isn't built yet\n",
-                     unsigned(m->calvin.unsupported()));
     if (argc < 2) std::fputs(kUsage, stderr);
     return argc < 2 ? 2 : 0;
 }

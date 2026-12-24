@@ -22,14 +22,14 @@ for what, (code, err), want, text in [
     *((f"--run {t}", run("--run", t), 2, "--run") for t in ("-5", "abc", "2s", "", "99999999999999999999")),
     ("--run 5", run("--run", "5"), 0, ""),
     ("--midi 9x", run("--midi", "9x"), 2, "hex"),
-    ("program 126, a playback mode that isn't built", program(126), 0, "playback mode"),
 ]:
     if code != want or text not in err:
         bad += 1
         print(f"FAIL {what}: exit {code}, {err.strip()!r}")
-code, err = program(98)
-if code or err:
-    bad += 1
-    print(f"FAIL program 98: exit {code}, {err.strip()!r}")
+for n in 98, 126:
+    code, err = program(n)
+    if code or err:
+        bad += 1
+        print(f"FAIL program {n}: exit {code}, {err.strip()!r}")
 print("k2emu:", f"{bad} failed" if bad else "all passed")
 sys.exit(bad > 0)

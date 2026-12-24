@@ -152,25 +152,93 @@ TEST(calvin_rate_glides) {
     CHECK(std::abs(at() - full - 1000) < 1);
 }
 
-TEST(calvin_bad_addresses) {
-    const uint32_t bad[][3] = {{0, 0, 1000}, {0, 500, 400}, {500, 0, 400}, {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}, {0, 0, 0x80000000}};
-    for (const auto& b : bad) {
-        Player p(std::vector<int16_t>(1000, 10000));
-        p.start(0, b[0], b[1], b[2], 0xFFFF);
-        CHECK_EQ(peak(p.play(0, 3000)), 0);
-    }
-    Player edge(std::vector<int16_t>(1000, 10000));
-    edge.start(0, 999, 999, 999, 0xFFFF);
-    CHECK(peak(edge.play(0, 100)) > 0);
+namespace {
+
+// Which words of a ramp are heard, one per sample at rate 1.
+std::vector<int> words(Player& p, int count) {
+    std::vector<int> v;
+    for (int32_t x : p.play(0, count)) v.push_back(x >> 15);
+    return v;
 }
 
-TEST(calvin_other_modes) {
-    Player p(std::vector<int16_t>(1000, 10000));
-    for (int mode : {3, 5, 7}) {
-        p.start(0, 0, 0, 999, 0x8000, mode);
-        CHECK_EQ(peak(p.play(0, 100)), 0);
+Player ramp() {
+    std::vector<int16_t> rom(1000);
+    for (size_t i = 0; i < rom.size(); ++i) rom[i] = int16_t(i);
+    return Player(rom);
+}
+
+}  // namespace
+
+TEST(calvin_bidirectional) {
+    Player p = ramp();
+    p.start(0, 100, 100, 109, 0x8000, 5);
+    const std::vector<int> heard = words(p, 45);
+    for (int i = 0; i < 45; ++i) CHECK_EQ(heard[size_t(i)], 109 - std::abs(9 - i % 18));
+    p.start(0, 200, 200, 200, 0x8000, 5);  // a single word
+    for (int w : words(p, 5)) CHECK_EQ(w, 200);
+}
+
+TEST(calvin_bidirectional_turns_smoothly) {
+    // Between the words: a whole cosine period from peak to trough, played both ways, is one endless cosine.
+    std::vector<int16_t> rom;
+    for (int i = 0; i <= 20; ++i) rom.push_back(int16_t(std::lround(20000 * std::cos(kPi * i / 20))));
+    Player p(rom);
+    p.start(0, 0, 0, 20, 0x4000, 5);
+    const auto y = p.play(0, 400);
+    for (int i = 100; i < 400; ++i) CHECK(std::abs(y[size_t(i)] / 32768. - 20000 * std::cos(kPi * i / 40)) < 20);
+}
+
+TEST(calvin_reverse) {
+    Player p = ramp();
+    p.start(0, 109, 100, 109, 0x8000, 3);
+    const std::vector<int> heard = words(p, 25);
+    for (int i = 0; i < 25; ++i) CHECK_EQ(heard[size_t(i)], 109 - i % 10);
+}
+
+TEST(calvin_noise) {
+    const auto play = [](int voice, int rate) {
+        Player p(std::vector<int16_t>(10));
+        p.start(voice, 0, 0, 0, rate, 7);
+        return p.play(voice, 100000);
+    };
+    const auto a = play(0, 0x8000);
+    double mean = 0, square = 0;
+    for (int32_t x : a) mean += x / 1073741824. / double(a.size()), square += std::pow(x / 1073741824., 2) / double(a.size());
+    CHECK(std::abs(mean) < .02);
+    CHECK(std::abs(std::sqrt(3 * square) - 1) < .02);
+    CHECK(a == play(0, 0x8000));
+    CHECK(a != play(1, 0x8000));
+
+    const auto above9k = [](const std::vector<int32_t>& y) {
+        double sum = 0;
+        for (int bin = 192; bin < 512; bin += 5) {
+            double re = 0, im = 0;
+            for (int i = 0; i < 1024; ++i) {
+                const double w = (1 - std::cos(2 * kPi * i / 1024)) * y[size_t(1000 + i)];
+                re += w * std::cos(2 * kPi * bin * i / 1024);
+                im += w * std::sin(2 * kPi * bin * i / 1024);
+            }
+            sum += re * re + im * im;
+        }
+        return sum;
+    };
+    CHECK(above9k(play(0, 0x2000)) < .01 * above9k(a));
+}
+
+TEST(calvin_bad_addresses) {
+    const uint32_t bad[][3] = {{0, 0, 1000}, {0, 500, 400}, {500, 0, 400}, {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}, {0, 0, 0x80000000}};
+    for (int run : {1, 3, 5})
+        for (const auto& b : bad) {
+            Player p(std::vector<int16_t>(1000, 10000));
+            p.start(0, b[0], b[1], b[2], 0xFFFF, run);
+            CHECK_EQ(peak(p.play(0, 3000)), 0);
+        }
+    Player below(std::vector<int16_t>(1000, 10000));
+    below.start(0, 0, 500, 999, 0xFFFF, 3);  // reverse from below its loop
+    CHECK_EQ(peak(below.play(0, 3000)), 0);
+    for (int run : {1, 3, 5}) {
+        Player edge(std::vector<int16_t>(1000, 10000));
+        edge.start(0, 999, 999, 999, 0xFFFF, run);
+        CHECK(peak(edge.play(0, 100)) > 0);
     }
-    CHECK_EQ(p.c.unsupported(), 3);
-    p.c.reset();
-    CHECK_EQ(p.c.unsupported(), 0);
 }
