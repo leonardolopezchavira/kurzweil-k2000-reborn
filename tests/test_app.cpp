@@ -6,8 +6,10 @@
 #include <vector>
 
 #include "app/engine.h"
+#include "app/host_clock.h"
 #include "app/midi_split.h"
 #include "app/resampler.h"
+#include "app/rom_id.h"
 #include "check.h"
 #include "k2/output.h"
 #include "k2_firmware.h"
@@ -267,8 +269,8 @@ TEST(engine_latency) {
         auto e = started(rate);
         const Audio a = play(*e, int(rate / 10), {{0, {0x90, 60, 127}}});
         const int late = first([&](int i) { return a[2][size_t(i)]; }, int(rate / 10));
-        std::printf("  %.0f Hz: %d frames, plus the machine's %d at 48000\n", rate, e->latency(), plain);
-        CHECK(std::abs(late - plain * rate / 48000 - e->latency()) <= 12 * rate / 48000);  // the filter's slope, and the OS's own time
+        std::printf("  %.0f Hz: %d frames, plus the machine's %d at 48000\n", rate, Engine::latency(rate), plain);
+        CHECK(std::abs(late - plain * rate / 48000 - Engine::latency(rate)) <= 12 * rate / 48000);  // the filter's slope, and the OS's own time
     }
 }
 
@@ -407,4 +409,62 @@ TEST(engine_first_start) {
     CHECK(shows(e->machine(), "ProgramMode") && std::atoi(chosen(*e).c_str()) == 1);
     CHECK(!Engine::create(loadRoms(K2_ROM_DIR), Bytes(100), err) && err.find("100 bytes") != std::string::npos);
     CHECK(!Engine::create({}, ram, err) && err.find("eng_hi.bin") != std::string::npos);
+}
+
+TEST(rom_id) {
+    k2::Roms roms = loadRoms(K2_ROM_DIR), found;
+    if (roms.engHi.empty()) return std::puts("  skip: no ROMs"), void();
+    for (const char* name : k2::app::kRomNames) {
+        Bytes& file = *k2::app::romSlot(roms, name);
+        const char* what = k2::app::romName(file);
+        CHECK(what && std::string(what) == name);
+        file[file.size() / 2] ^= 1;
+        CHECK(!k2::app::romName(file));
+    }
+    CHECK(!k2::app::romSlot(roms, "pcm5h") && !k2::app::romName({}));
+}
+
+TEST(host_clock_nonsense) {  // from a host: at most a message a frame, and it ends
+    const double inf = INFINITY, nan = NAN;
+    for (double ppq : {0., 1e300, inf, nan, -inf})
+        for (double step : {0., -1., .001, 5., 1e300, inf, nan}) {
+            k2::app::HostClock clock;
+            int sent = 0;
+            for (int i = 0; i < 3; ++i) clock.run(true, ppq, step, 100, [&](int frame, const uint8_t*, int) { sent += frame >= 0 && frame < 100 ? 1 : 1000; if (sent > 5000) std::abort(); });
+            CHECK(sent < 400);
+        }
+}
+
+TEST(host_clock) {
+    using Messages = std::vector<std::pair<int, Bytes>>;  // frame since the start
+    const auto play = [](k2::app::HostClock& clock, Messages& to, bool playing, double ppq, int from, int frames, int block) {
+        for (int at = 0; at < frames; at += block)
+            clock.run(playing, ppq + at / 24000., 1 / 24000., std::min(block, frames - at),
+                      [&](int frame, const uint8_t* d, int n) { to.push_back({from + at + frame, Bytes(d, d + n)}); });
+    };
+    Messages want{{0, {0xFA}}};
+    for (int i = 0; i < 48; ++i) want.push_back({i * 1000, {0xF8}});
+    for (int block : {1, 64, 480, 48000}) {
+        k2::app::HostClock clock;
+        Messages got;
+        play(clock, got, true, 0, 0, 48000, block);  // 120 BPM
+        CHECK(got == want);
+        got.clear();
+        play(clock, got, true, 2.001, 0, 480, 480);  // the host's own small drift
+        CHECK(got.size() <= 1);
+        got.clear();
+        play(clock, got, true, 8, 0, 100, 100);
+        CHECK(got == (Messages{{0, {0xFC}}, {0, {0xF2, 0x20, 0}}, {0, {0xFB}}, {0, {0xF8}}}));
+        got.clear();
+        play(clock, got, false, 8, 0, 1000, 100);
+        CHECK(got == (Messages{{0, {0xFC}}}));
+        got.clear();
+        play(clock, got, true, 4.1, 0, 4000, 4000);  // between two sixteenths: from the next one on
+        CHECK(got == (Messages{{0, {0xF2, 17, 0}}, {0, {0xFB}}, {3600, {0xF8}}}));
+        got.clear();
+        play(clock, got, false, 0, 0, 100, 100);
+        got.clear();
+        play(clock, got, true, -.01, 0, 1000, 10);  // a count-in
+        CHECK(got == (Messages{{240, {0xFA}}, {240, {0xF8}}}));
+    }
 }

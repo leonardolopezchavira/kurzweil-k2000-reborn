@@ -19,8 +19,12 @@ double bessel0(double x) {
 
 }  // namespace
 
-Resampler::Resampler(double outRate) : rate_(std::llround(outRate)), size_(1) {
-    if (rate_ != kInRate) half_ = int(std::max<int64_t>(kBaseHalf, (kBaseHalf * kInRate + rate_ - 1) / rate_));
+int Resampler::half(double outRate) {
+    const int64_t rate = std::llround(outRate);
+    return rate == kInRate ? 0 : int(std::max<int64_t>(kBaseHalf, (kBaseHalf * kInRate + rate - 1) / rate));
+}
+
+Resampler::Resampler(double outRate) : rate_(std::llround(outRate)), half_(half(outRate)), size_(1) {
     while (size_ < size_t(2 * half_ + kMaxPush)) size_ *= 2;
     history_.resize(2 * size_ * kChannels);
     const double cutoff = .92 * double(std::min(kInRate, rate_)) / double(kInRate);  // of half the input rate

@@ -62,7 +62,7 @@ void Engine::prepare(double rate) {
     resampler_ = std::make_unique<Resampler>(rate_);
 }
 
-int Engine::latency() const { return int(std::lround((resampler_->delay() + Fx::kDelay) * rate_ / 48000)); }
+int Engine::latency(double rate) { return int(std::lround((Resampler::half(rate) + Fx::kDelay) * rate / 48000)); }
 
 bool Engine::picture(Picture& p) {
     if (!(ready_.load(std::memory_order_relaxed) & 4)) return false;

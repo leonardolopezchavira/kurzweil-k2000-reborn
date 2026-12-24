@@ -14,6 +14,7 @@ public:
     int needed(int outFrames) const;     // input frames to push before pull(outFrames); must not exceed kMaxPush
     void push(const double (*in)[kChannels], int frames);
     void pull(double (*out)[kChannels], int frames);
+    static int half(double outRate);
     double delay() const { return half_; }  // input frames from input to output; 0 at 48 kHz
 
 private:
