@@ -97,25 +97,26 @@ theory in section 5), `decode/NOTES.md`. "Inferred" means the OS code fits the n
 | block 0 / block 1 | ROM and battery RAM, exchanged by the swap bit in `$7E0001`; OS linked at `$100000` | start-up code, manual 4.14.11 |
 | `$FFFC00`, moved to `$400000` | 68301 internal registers | start-up code `$00`-`$CC` |
 | `$280000` | setup ROM: the 199 factory programs and the setups | OS table at `$3F260`; header `SROM` |
-| `$5F0402` | written while the sound chips are set up; the OS waits for its bit 6 | `$435AC` |
-| `$600000`, `$600300` | sound chip 1 window and control | `$789FC`, `$43626` |
-| `$680000`, `$680300`-`$680308` | sound chip 2 window and control | same |
+| `$5F0000` | sample chip: `$20` bytes a voice (addresses, start, pitch); `$5F0402` bit 6 = ready | seen in the boot test; `$435AC` |
+| `$600000`, `$600300` | DSP chip 1 window and control | `$789FC`, `$43626` |
+| `$680000`, `$680300`-`$680308` | DSP chip 2 window and control | same |
 | `$700001` / `$700003` | LCD data / command: **T6963C** (inferred: status bits 0, 1, 3; commands `$24`, `$B0`, `$B2`) | `$237E`-`$24D0` |
 | `$720001` / `$720003` | floppy status / data: **uPD72064** (named in manual 4.14.9) | `$ECEA` |
 | `$740001`, `$760001` | not identified; probably floppy control and disk change | `$F66E`-`$F6EC` |
 | `$780001`-`$78000F` | SCSI: **5380** type (inferred: arbitration bits) | `$5BE2`-`$5C60` |
 | `$7A0001`, `$7A000D` | SCSI data by pseudo-DMA (inferred) | `$621A`, `$63FE` |
 | `$7C0000` | byte control writes next to a transfer; not identified | `$6A8E` |
-| `$7E0001` | control latch, including the swap bit | 51 uses |
+| `$7E0000` | control latch (16 bits): the swap bit and sample memory banks | 51 uses; boot test |
+| `$800000`-`$FFFFFF` | banked window on sample memory (inferred) | boot test |
 | serial 0, 1 | 0 = MIDI; 1 = scanner, whose line also carries the effects unit's SysEx; both 31.25 kbaud. The OS doesn't use the third port | `$1324`, `$136C`, `$2F472` |
 | interrupts | vectors `$110`-`$13C`, set up at `$11B0`; floppy on IRQ0 (manual 4.14.6) | |
 
 - The scanner is a Mitsubishi M37450 with internal ROM. It reads keys, 38 buttons, wheels and pedals,
   drives 8 LEDs, screen contrast and output levels. The alpha wheel can also interrupt the CPU directly.
-- **Setup ROM.** The engine ROM alone has only a default program. We use the pair filed as "v12ts", the
-  one the Python version plays from; the v1.30 dump holds the same bytes. The manual says engine v1.0
-  left the setup sockets empty, so v1.0C with this ROM may be a mix that was never sold. If the OS
-  rejects it, the K2000R setup ROM v1.0 is next; it has factory programs too.
+- **Setup ROM.** The boot test showed that v1.0C has its own 199 factory programs in the engine ROM (`$C608C`).
+  They replace the setup ROM's programs of the same numbers, so v1.0C never shows the v12ts programs. This
+  explains the manual's empty setup sockets. v3.87C is expected to use the setup ROM; not yet tested. The Python version
+  plays v12ts, so stage 2 points it at the built-in bank to compare like with like.
 - **Sound-chip self-tests.** They sit in the engine ROM, not the setup ROM. The manual calls version 0.4,
   the one in OS v1.0C, unreliable, and `NOTES.md` has not reproduced its checksums. OS v3.87C has version
   2.1.15. Passing that one is a useful extra check, never a condition for a stage.

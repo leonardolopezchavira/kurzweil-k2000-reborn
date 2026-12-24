@@ -10,4 +10,7 @@ Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
     cmake --build build-msvc --config Release
     build-msvc\Release\k2_tests.exe
 
+Try it: `build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen` goes from blank memory to the
+program page. `k2emu` alone lists its options.
+
 Licence: AGPLv3. Not affiliated with Kurzweil or Young Chang.

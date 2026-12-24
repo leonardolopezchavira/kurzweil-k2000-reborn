@@ -2,6 +2,7 @@
 // Imitation of the panel processor (Mitsubishi M37450, its program is not dumped): what it sends to the OS.
 #include <array>
 #include <cstdint>
+#include <initializer_list>
 #include <vector>
 
 namespace k2 {
@@ -19,7 +20,7 @@ public:
 
 private:
     void report();  // battery and version
-    void send(uint8_t a, uint8_t b, uint8_t c);  // a message that doesn't fit is dropped whole
+    void send(std::initializer_list<uint8_t> message);  // a message that doesn't fit is dropped whole
 
     std::array<uint8_t, 1024> queue_{};
     std::array<uint8_t, 4096> heard_{};

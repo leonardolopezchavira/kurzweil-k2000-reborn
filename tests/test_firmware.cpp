@@ -3,9 +3,12 @@
 #include <string>
 
 #include "check.h"
+#include "k2/buttons.h"
 #include "k2_firmware.h"
 
 namespace {
+
+using k2::Button;
 
 constexpr uint64_t kMs = 16'000;
 
@@ -22,7 +25,8 @@ bool toProgramPage(k2::Machine& m) {
     return false;
 }
 
-void press(k2::Machine& m, uint8_t code) {
+void press(k2::Machine& m, k2::Button b) {
+    const auto code = uint8_t(b);
     m.scanner.button(code, true);
     m.run(100 * kMs);
     m.scanner.button(code, false);
@@ -31,7 +35,7 @@ void press(k2::Machine& m, uint8_t code) {
 
 bool hardReset(k2::Machine& m) {
     m.run(3000 * kMs);
-    press(m, 0x0D);
+    press(m, Button::Enter);
     return toProgramPage(m);
 }
 
@@ -63,6 +67,20 @@ bool inFactoryBank(k2::Machine& m, const std::string& text) {
     for (uint32_t a = 0x1C608C; a < 0x200000; ++a) rom += char(m.read8(a));
     return rom.find(text) != std::string::npos;
 }
+
+// A machine on its program page, started from saved battery RAM.
+std::unique_ptr<k2::Machine> running() {
+    auto m = firmwareMachine();
+    if (!m) return m;
+    CHECK(m->setRam(savedRam()));
+    m->powerOn();
+    m->run(4000 * kMs);
+    CHECK(shows(*m, "ProgramMode"));
+    return m;
+}
+
+// The selected program is on the fourth line of the page.
+int selected(const k2::Machine& m) { return std::atoi(m.lcd.line(3).substr(20, 4).c_str()); }
 
 }  // namespace
 
@@ -106,6 +124,55 @@ TEST(fw_early_button) {
     auto m = firmwareMachine();
     if (!m) return;
     m->run(100 * kMs);
-    press(*m, 0x0D);
+    press(*m, Button::Enter);
     CHECK(hardReset(*m));
+}
+
+TEST(fw_plus_changes_program) {
+    auto m = running();
+    if (!m) return;
+    CHECK_EQ(selected(*m), 1);
+    press(*m, Button::Plus);
+    CHECK_EQ(selected(*m), 2);
+    CHECK(inFactoryBank(*m, listedName(*m, 2)));
+    press(*m, Button::Minus);
+    CHECK_EQ(selected(*m), 1);
+}
+
+TEST(fw_wheel_changes_program) {
+    auto m = running();
+    if (!m) return;
+    const std::string before = m->screen();
+    m->scanner.wheel(1);
+    m->run(300 * kMs);
+    CHECK_EQ(selected(*m), 2);
+    m->scanner.wheel(-1);
+    m->run(300 * kMs);
+    CHECK(m->screen() == before);
+}
+
+TEST(fw_edit_and_exit) {
+    auto m = running();
+    if (!m) return;
+    const std::string before = m->screen();
+    press(*m, Button::Edit);
+    m->run(300 * kMs);
+    CHECK(shows(*m, "EditProg:ALG"));
+    press(*m, Button::Exit);
+    m->run(300 * kMs);
+    CHECK(m->screen() == before);
+}
+
+TEST(fw_mode_buttons) {
+    auto m = running();
+    if (!m) return;
+    const struct { Button b; const char* title; } modes[] = {
+        {Button::Setup, "SetupMode"}, {Button::QuickAccess, "QuickAccessMode"}, {Button::Master, "MasterMode"},
+        {Button::Midi, "MIDIMode"}, {Button::Disk, "DiskMode"}, {Button::Song, "SongMode"},
+        {Button::Effects, "EffectsMode"}, {Button::Program, "ProgramMode"}};
+    for (const auto& x : modes) {
+        press(*m, x.b);
+        m->run(300 * kMs);
+        CHECK(shows(*m, x.title));
+    }
 }

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <map>
 
+#include "k2/buttons.h"
 #include "k2_firmware.h"
 
 namespace {
@@ -16,7 +17,7 @@ const char* const kUsage =
     "  --ram-in FILE   load battery RAM, then power on\n"
     "  --ram-out FILE  save battery RAM\n"
     "  --run MS        run for MS milliseconds of machine time\n"
-    "  --press HEX     press a button for 100 ms, then run 200 ms\n"
+    "  --press BUTTON  press for 100 ms, then run 200 ms: a name (enter, plus, edit, 1, ...) or a two-digit hex code\n"
     "  --wheel N       turn the wheel by N clicks, then run 200 ms\n"
     "  --key NOTE VEL  key message (hex; velocity 0 = up), then run 200 ms\n"
     "  --screen        print the screen\n"
@@ -77,7 +78,14 @@ int main(int argc, char** argv) {
         } else if (opt == "--run") {
             run(std::strtoull(argv[++i], nullptr, 10));
         } else if (opt == "--press") {
-            const auto code = uint8_t(std::strtoul(argv[++i], nullptr, 16));
+            const std::string name = argv[++i];
+            char* end = nullptr;
+            unsigned long value = name.size() > 1 ? std::strtoul(name.c_str(), &end, 16) : 256;  // two digits: a code
+            if (end && *end) value = 256;
+            for (const auto& b : k2::kButtons)
+                if (name == b.name) value = unsigned(b.code);
+            if (value > 0x7F) return fail("unknown button " + name);
+            const auto code = uint8_t(value);
             m->scanner.button(code, true);
             run(100);
             m->scanner.button(code, false);

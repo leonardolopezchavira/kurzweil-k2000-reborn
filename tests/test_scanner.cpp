@@ -29,12 +29,13 @@ TEST(scanner_button) {  // the third byte is $7F for both: the HARD RESET menu d
     CHECK(drain(s) == (Bytes{0x91, 0x0D, 0x7F, 0x81, 0x0D, 0x7F}));
 }
 
-TEST(scanner_wheel) {
+TEST(scanner_wheel) {  // two bytes: $40 + clicks (ROM $1D310)
     k2::Scanner s;
     drain(s);
     s.wheel(-2);
     s.wheel(1);
-    CHECK(drain(s) == (Bytes{0xD1, 0, 0, 0xD1, 0, 0, 0xD1, 0, 0x7F}));
+    s.wheel(100);  // more than one message holds
+    CHECK(drain(s) == (Bytes{0xD1, 0x3E, 0xD1, 0x41, 0xD1, 0x7F, 0xD1, 0x65}));
 }
 
 TEST(scanner_key) {
