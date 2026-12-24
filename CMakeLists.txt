@@ -34,12 +34,12 @@ add_library(k2_fx STATIC src/fx/hd6303.cpp src/fx/fx_dsp.cpp src/fx/fx.cpp)
 target_link_libraries(k2_fx PUBLIC ens_common)
 
 # The K2000 around it.
-add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp
+add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp src/k2/fdc.cpp
   src/k2/machine.cpp)
 target_link_libraries(k2_core PUBLIC ens_m68k k2_sound k2_fx)
 
 # From the machine to an audio callback.
-add_library(k2_app STATIC src/app/resampler.cpp src/app/engine.cpp src/app/rom_id.cpp)
+add_library(k2_app STATIC src/app/resampler.cpp src/app/engine.cpp src/app/rom_id.cpp src/app/image.cpp)
 target_link_libraries(k2_app PUBLIC k2_core)
 
 # Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
@@ -56,7 +56,7 @@ add_executable(m68k_dis tools/m68k_dis/main.cpp)
 target_link_libraries(m68k_dis PRIVATE ens_m68k)
 
 add_executable(k2emu tools/k2emu/main.cpp)
-target_link_libraries(k2emu PRIVATE k2_core)
+target_link_libraries(k2emu PRIVATE k2_app)
 target_include_directories(k2emu PRIVATE tests)
 target_compile_definitions(k2emu PRIVATE _CRT_SECURE_NO_WARNINGS)
 

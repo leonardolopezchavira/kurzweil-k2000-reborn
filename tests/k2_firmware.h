@@ -63,6 +63,7 @@ inline std::vector<std::array<std::array<int, 2>, 4>> romAlgorithms(const k2::Ro
 
 #ifdef K2_ROM_DIR
 #include "check.h"
+#include "disk_host.h"
 #include "k2/buttons.h"
 
 // A powered-on machine with the real ROMs, or null: "skip" when there are no ROM files at all, a failed test
@@ -146,4 +147,33 @@ inline std::unique_ptr<k2::Machine> running(const std::string& os = "1.0C") {
     CHECK(shows(*m, "ProgramMode"));
     return m;
 }
+
+// A machine with its disks; the answers come within a millisecond.
+struct Studio {
+    std::unique_ptr<k2::Machine> m;
+    DiskHost disks[3];
+    explicit Studio(const std::string& os = "3.87C") : m(running(os)) {}
+    void insert(k2::Drive d, std::vector<uint8_t> image, bool readOnly = false, bool cd = false) {
+        disks[int(d)].insert(std::move(image), readOnly, cd);
+        m->insert(d, disks[int(d)].medium);
+    }
+    void run(int ms) {
+        for (; ms > 0; --ms) {
+            m->run(kMs);
+            for (int d = 0; d < 3; ++d) disks[d].serve(m->port(k2::Drive(d)));
+        }
+    }
+    void press(Button b) {
+        m->scanner.button(uint8_t(b), true);
+        run(100);
+        m->scanner.button(uint8_t(b), false);
+        run(200);
+    }
+    bool wait(const char* text, int seconds) {  // until the screen shows it
+        for (int i = 0; i < seconds * 10 && !shows(*m, text); ++i) run(100);
+        if (shows(*m, text)) return true;
+        std::printf("  no \"%s\":\n%s", text, m->screen().c_str());
+        return false;
+    }
+};
 #endif

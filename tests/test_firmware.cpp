@@ -5,6 +5,7 @@
 #include <string>
 
 #include "check.h"
+#include "app/image.h"
 #include "k2_firmware.h"
 
 namespace {
@@ -223,4 +224,92 @@ TEST(fw387_warm_start) {
         for (const auto& f : out) peak = std::max({peak, std::fabs(f[0]), std::fabs(f[1])});
     }
     CHECK(peak > .05 && peak < 2);
+}
+
+TEST(fw387_floppy_load) {
+    Studio s;
+    if (!s.m) return;
+    std::string err;
+    s.insert(k2::Drive::Floppy, k2::app::dosDisk({{"First one.krz", std::vector<uint8_t>(3000, 1)}, {"SECOND.KRZ", std::vector<uint8_t>(70000, 2)},
+                                                 {"third.krz", std::vector<uint8_t>(10, 3)}}, 2880, err));
+    s.press(Button::Disk);
+    CHECK(s.wait("CurrentDisk:Floppy", 1));
+    s.press(Button::Soft2);  // Load
+    CHECK(s.wait("Sel:0/3", 10));
+    CHECK(shows(*s.m, "FIRSTONE .KRZ") && shows(*s.m, "SECOND   .KRZ") && shows(*s.m, "THIRD    .KRZ"));
+}
+
+TEST(fw387_floppy_empty) {
+    Studio s;
+    if (!s.m) return;
+    s.press(Button::Disk);
+    s.press(Button::Soft2);
+    s.run(8000);
+    CHECK(shows(*s.m, "OK"));  // a message, not a hang
+    s.press(Button::Soft6);
+    CHECK(s.wait("DiskMode", 2));
+}
+
+// Rename a program, format a blank disk, save; then load it into a fresh memory, and save it again.
+TEST(fw387_floppy_save) {
+    Studio s;
+    if (!s.m) return;
+    const auto confirm = [&](Studio& at, const char* question, Button b) {
+        CHECK(at.wait(question, 40));
+        at.press(b);
+    };
+    const auto save = [&](Studio& at) {
+        at.press(Button::Soft3);
+        confirm(at, "Save selection:200...299*", Button::Soft5);
+        confirm(at, "Save as:", Button::Soft5);
+        confirm(at, "Use current directory", Button::Soft5);
+        CHECK(at.wait("DiskMode", 10));
+    };
+    s.press(Button::Edit);
+    s.m->scanner.wheel(1);
+    s.run(300);
+    s.press(Button::Exit);
+    confirm(s, "before exiting?", Button::Soft3);  // Rename
+    CHECK(s.wait("Program Name:", 2));
+    s.m->scanner.wheel(3);
+    s.run(300);
+    s.press(Button::Soft5);
+    confirm(s, "as: ID#200", Button::Soft5);
+    CHECK(s.wait("200*6rd World Order", 3));
+
+    s.insert(k2::Drive::Floppy, std::vector<uint8_t>(1474560));
+    s.press(Button::Disk);
+    s.press(Button::Soft1);
+    s.press(Button::Soft1);
+    s.press(Button::Soft5);  // Format
+    confirm(s, "Format this floppy disk?", Button::Soft5);
+    confirm(s, "Format this floppy as:", Button::Soft5);
+    confirm(s, "Continue?", Button::Soft5);
+    confirm(s, "really sure", Button::Soft5);
+    confirm(s, "Format another", Button::Soft6);
+    CHECK(s.wait("DiskMode", 3));
+    CHECK(dosFiles(s.disks[0].image).empty());
+    s.press(Button::Soft1);
+    save(s);
+    const auto file = dosFiles(s.disks[0].image).at("NEWFILE KRZ");
+    CHECK(file.size() > 500);
+
+    Studio fresh;
+    CHECK(!shows(*fresh.m, "200*"));
+    fresh.insert(k2::Drive::Floppy, s.disks[0].image);
+    const int writes = fresh.disks[0].writes;
+    fresh.press(Button::Disk);
+    fresh.press(Button::Soft2);
+    confirm(fresh, "NEWFILE", Button::Soft5);
+    confirm(fresh, "Load this file as:200...299", Button::Soft5);
+    confirm(fresh, "Append", Button::Soft5);
+    CHECK(fresh.wait("DiskMode", 10));
+    CHECK_EQ(fresh.disks[0].writes, writes);  // loading changes nothing on the disk
+    fresh.run(1000);  // it drops buttons for a moment after a load
+    fresh.press(Button::Program);
+    CHECK(fresh.wait("200*6rd World Order", 3));
+    fresh.insert(k2::Drive::Floppy, k2::app::dosDisk({}, 1440, *std::make_unique<std::string>()));
+    fresh.press(Button::Disk);
+    save(fresh);
+    CHECK(dosFiles(fresh.disks[0].image).at("NEWFILE KRZ") == file);
 }

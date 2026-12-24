@@ -12,6 +12,7 @@
 #include "calvin/calvin.h"
 #include "fx/fx.h"
 #include "hobbes/hobbes.h"
+#include "k2/fdc.h"
 #include "k2/lcd.h"
 #include "k2/scanner.h"
 #include "k2/tmp68301.h"
@@ -33,6 +34,8 @@ struct BusEvent {
     bool write;
 };
 
+enum class Drive { Floppy, Scsi0, Scsi1 };
+
 bool knownFxRom(const Roms& roms);  // the effects firmware this emulator was made for; with another image the unit stays mute
 
 class Machine : public ens::m68k::Bus {
@@ -52,9 +55,12 @@ public:
     bool setRam(const std::vector<uint8_t>& ram);  // false, and nothing changes, on a wrong size
     static constexpr size_t kSampleWords = 32u << 20;
     int16_t* samples() { return samples_.get(); }  // sample RAM, 64 MB; kept at power-on
+    void insert(Drive d, const Medium& m);  // between two calls of run() or render(); Medium{} takes the disk out
+    SectorPort& port(Drive d) { return ports_[size_t(d)]; }  // for the worker thread that has the image
     uint32_t sampleWrites() const { return sampleWrites_.load(std::memory_order_relaxed); }  // by the OS so far
 
 private:
+    std::array<SectorPort, 3> ports_;
     struct Free { void operator()(int16_t* p) const { std::free(p); } };
     using Samples = std::unique_ptr<int16_t[], Free>;
     Samples samples_;  // before calvin, which reads it
@@ -87,6 +93,7 @@ private:
     void makeSample(double out[8]);
 
     Tmp68301 io_;
+    Fdc fdc_{ports_[0]};
     std::vector<uint8_t> engine_, setup_, ram_, pram_;
     std::atomic<uint32_t> sampleWrites_{0};
     uint8_t latch_ = 0;  // $7E0001; bit 4 swaps ROM and RAM until the next power-on, bits 3 to 0: sample memory seen at $800000

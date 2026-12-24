@@ -76,12 +76,17 @@ void Machine::powerOn() {
     calvin.reset();
     hobbes.reset();
     fx.reset();
+    fdc_.powerOn();
     for (auto& frame : others_) std::fill(frame, frame + 6, 0.);
     latch_ = 0;
     clock_ = target_ = nextScannerByte_ = nextMidiByte_ = made_ = 0;
     midiIn_ = midiOut_ = sentIn_ = sentOut_ = 0;
     scannerHas_ = false;
     cpu.reset();
+}
+
+void Machine::insert(Drive d, const Medium& m) {
+    if (d == Drive::Floppy) fdc_.insert(m);
 }
 
 bool Machine::setRam(const std::vector<uint8_t>& ram) {
@@ -283,7 +288,19 @@ uint16_t Machine::device(uint32_t addr, int size, bool write, uint16_t v) {
         case 0x7E0001:
             if (write) latch_ = uint8_t((v & 0xFF) | (latch_ & 0x10));
             return latch_;
-        case 0x720001: return 0x80;  // floppy controller: ready, no drive answers yet
+        case 0x720001: return write ? uint16_t(0) : fdc_.status();
+        case 0x720003:
+            if (write) fdc_.write(uint8_t(v));
+            else v = fdc_.read();
+            io_.setExternal(0, fdc_.irq());
+            return write ? uint16_t(0) : v;
+        case 0x740001:
+            if (write) fdc_.rate(uint8_t(v));
+            return write || !fdc_.changed() ? 0 : 0x80;
+        case 0x760001:
+            if (write) fdc_.control(uint8_t(v));
+            io_.setExternal(0, fdc_.irq());
+            return 0;
     }
     if (addr >= 0x7C0000 && addr < 0x7E0000) return size == 2 ? 0xFFFF : 0xFF;  // no sampling option
     if (addr >= 0x720000 && addr < 0x7E0000) return 0;

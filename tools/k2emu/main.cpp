@@ -6,6 +6,8 @@
 #include <cstring>
 #include <map>
 
+#include "app/image.h"
+#include "disk_host.h"
 #include "k2/buttons.h"
 #include "k2/output.h"
 #include "k2_firmware.h"
@@ -26,6 +28,8 @@ const char* const kUsage =
     "  --key NOTE VEL  key message (hex; velocity 0 = up), then run 200 ms\n"
     "  --midi HEX      bytes for MIDI In, such as 903C64 (note on); they arrive during the next --run\n"
     "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float\n"
+    "  --floppy FILE   put in a floppy image, or K2000 files (FILE+FILE...), or \"new\"; what the OS writes stays in memory\n"
+    "  --floppy-out FILE  save the floppy as it is now\n"
     "  --dry           leave the effects unit out of what is recorded\n"
     "  --no-sleep      work out finished voices too, to check that nobody hears them\n"
     "  --screen        print the screen\n"
@@ -102,6 +106,33 @@ std::vector<uint8_t> hexBytes(const std::string& s) {
     return v;
 }
 
+// A disk image, or a disk made of loose files; empty with err.
+std::vector<uint8_t> loadDisk(const std::string& spec, bool floppy, bool cd, std::string& err) {
+    std::vector<k2::app::DosFile> files;
+    for (size_t at = 0; spec != "new" && at < spec.size();) {
+        const size_t end = std::min(spec.find('+', at), spec.size());
+        const std::string path = spec.substr(at, end - at), ext = path.size() > 4 ? path.substr(path.size() - 4) : "";
+        at = end + 1;
+        auto data = readFile(path);
+        if (data.empty()) {
+            err = "cannot read " + path;
+            return {};
+        }
+        if (cd || ext == ".img" || ext == ".IMG" || ext == ".hda") {
+            k2::app::Layout l;
+            data.resize(std::max<size_t>(data.size(), 16));
+            if (!k2::app::imageLayout(data.size(), cd, data.data(), l, err)) return {};
+            const size_t block = cd ? 2048 : 512;
+            for (size_t i = 0; i * l.stride < data.size(); ++i)
+                std::copy_n(data.begin() + std::ptrdiff_t(i * l.stride + l.skip), block, data.begin() + std::ptrdiff_t(i * block));
+            data.resize(size_t(l.sectors) * 512);
+            return data;
+        }
+        files.push_back({path.substr(path.find_last_of("/\\") + 1), std::move(data)});
+    }
+    return k2::app::dosDisk(files, floppy ? 2880 : 0, err);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -110,13 +141,19 @@ int main(int argc, char** argv) {
     std::map<uint32_t, int> pcs;
     std::FILE* log = nullptr;
 
+    DiskHost floppy;
     Wav wav;
     const auto advance = [&](uint64_t ms) {
         double block[48][8];
-        if (!wav.isOpen()) return m->run(ms * kMs);
+        if (!wav.isOpen() && !floppy.medium.id) return m->run(ms * kMs);
         for (; ms; --ms) {
-            m->render(block, 48);
-            wav.add(block, 48);
+            if (wav.isOpen()) {
+                m->render(block, 48);
+                wav.add(block, 48);
+            } else {
+                m->run(kMs);
+            }
+            floppy.serve(m->port(k2::Drive::Floppy));
         }
     };
     const auto run = [&](uint64_t ms) {
@@ -132,7 +169,7 @@ int main(int argc, char** argv) {
         const std::string opt = argv[i];
         const bool takes = opt == "--roms" || opt == "--os" || opt == "--ram-in" || opt == "--ram-out" || opt == "--run" ||
                            opt == "--press" || opt == "--wheel" || opt == "--key" || opt == "--log" ||
-                           opt == "--midi" || opt == "--wav";
+                           opt == "--midi" || opt == "--wav" || opt == "--floppy" || opt == "--floppy-out";
         if (i + (opt == "--key" ? 2 : takes ? 1 : 0) >= argc) {
             std::fputs(kUsage, stderr);
             return 2;
@@ -206,6 +243,16 @@ int main(int argc, char** argv) {
         } else if (opt == "--wav") {
             if (wav.isOpen()) return fail("--wav: only one file");
             if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
+        } else if (opt == "--floppy") {
+            std::string err;
+            auto image = loadDisk(argv[++i], true, false, err);
+            if (image.empty()) return fail(err);
+            floppy.insert(std::move(image));
+            m->insert(k2::Drive::Floppy, floppy.medium);
+        } else if (opt == "--floppy-out") {
+            std::ofstream f(argv[++i], std::ios::binary);
+            f.write(reinterpret_cast<const char*>(floppy.image.data()), std::streamsize(floppy.image.size()));
+            if (!f.flush()) return fail(std::string("cannot write ") + argv[i]);
         } else if (opt == "--dry") {
             m->effects = false;
         } else if (opt == "--no-sleep") {
