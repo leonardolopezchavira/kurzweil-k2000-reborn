@@ -233,19 +233,21 @@ TEST(snd_reverb_tail) {
 }
 
 TEST(snd_fast_program_changes) {
-    auto m = withEffects(98);
-    if (!m) return;
-    for (int i = 0; i < 40; ++i) {
-        const int program = i * 37 % 99 + 1;
-        send(*m, {0xB0, 0, 0, 0xB0, 32, 0, 0xC0, program, 0x90, 40 + i, 100});
-        m->run(30 * kMs);
+    for (bool notes : {false, true}) {
+        auto m = withEffects(98);
+        if (!m) return;
+        for (int i = 0; i < 40; ++i) {
+            const int program = i < 39 ? i * 37 % 99 + 1 : 31;
+            send(*m, {0xB0, 0, 0, 0xB0, 32, 0, 0xC0, program});
+            if (notes) send(*m, {0x90, 40 + i, 100});
+            m->run(30 * kMs);
+        }
+        for (int i = 0; notes && i < 40; ++i) send(*m, {0x80, 40 + i, 64});
+        m->run(2000 * kMs);  // no further change: nothing repairs what the burst broke
+        CHECK_EQ(loadedEffect(*m), effectRef(2));
+        send(*m, {0x90, 60, 100});
+        CHECK(rms(mix(render(*m, 1)), 0, 0, 1) > .01);
     }
-    for (int i = 0; i < 40; ++i) send(*m, {0x80, 40 + i, 64});
-    choose(*m, 31);
-    m->run(1000 * kMs);
-    CHECK_EQ(loadedEffect(*m), effectRef(2));
-    send(*m, {0x90, 60, 100});
-    CHECK(rms(mix(render(*m, 1)), 0, 0, 1) > .01);
 }
 
 TEST(snd_power_cycle_effect) {

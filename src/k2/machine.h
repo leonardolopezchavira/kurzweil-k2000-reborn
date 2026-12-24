@@ -31,6 +31,8 @@ struct BusEvent {
     bool write;
 };
 
+bool knownFxRom(const Roms& roms);  // the effects firmware this emulator was made for; with another image the unit stays mute
+
 class Machine : public ens::m68k::Bus {
 public:
     static std::unique_ptr<Machine> create(const Roms& roms, std::string& err);  // null: err names the wrong file

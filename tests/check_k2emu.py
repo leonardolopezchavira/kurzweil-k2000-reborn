@@ -1,5 +1,5 @@
 """k2emu's own input handling. Run: python tests/check_k2emu.py K2EMU ROMS SAVED_RAM"""
-import pathlib, subprocess, sys, tempfile
+import pathlib, shutil, subprocess, sys, tempfile
 
 emu, roms, ram = (str(pathlib.Path(a).resolve()) for a in sys.argv[1:])
 
@@ -35,8 +35,16 @@ with tempfile.TemporaryDirectory() as d:
     old = pathlib.Path(d) / "old.nv"
     old.write_bytes(bytes(0x40000))
     code, err = run("--ram-in", str(old), "--run", "5")
-if code != 1 or "older version" not in err or "--press enter" not in err:
+if code != 1 or "older version" not in err or "--press enter" not in err or str(old) in err.split("--press")[1]:
     bad += 1
     print(f"FAIL memory of an older version: exit {code}, {err.strip()!r}")
+with tempfile.TemporaryDirectory() as d:
+    for f in pathlib.Path(roms).iterdir():
+        shutil.copy(f, d)
+    (pathlib.Path(d) / "fx.bin").write_bytes(bytes(0x10000))
+    r = subprocess.run([emu, "--roms", d, "--run", "5"], capture_output=True, text=True)
+if r.returncode != 1 or "fx.bin" not in r.stderr:
+    bad += 1
+    print(f"FAIL wrong effects ROM: exit {r.returncode}, {r.stderr.strip()!r}")
 print("k2emu:", f"{bad} failed" if bad else "all passed")
 sys.exit(bad > 0)

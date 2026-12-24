@@ -141,16 +141,18 @@ int main(int argc, char** argv) {
         }
         if (!m) {
             std::string err;
-            m = k2::Machine::create(loadRoms(romDir), err);
+            const k2::Roms roms = loadRoms(romDir);
+            m = k2::Machine::create(roms, err);
             if (!m) return fail(romDir + "/" + err);
+            if (!k2::knownFxRom(roms)) return fail(romDir + "/fx.bin: not the K2000's effects ROM");
             m->powerOn();
         }
         if (opt == "--ram-in") {
             const std::string path = argv[++i];
             const auto ram = readFile(path);
             if (ram.size() == 0x40000)
-                return fail(path + ": saved by an older version, without the effects unit's memory. Make a new one:\n"
-                                   "k2emu --run 3000 --press enter --run 45000 --ram-out " + path);
+                return fail(path + ": saved by an older version, without the effects unit's memory. It stays as it is. Make a new one:\n"
+                                   "k2emu --run 3000 --press enter --run 45000 --ram-out new.nv");
             if (!m->setRam(ram))
                 return fail(path + ": " + std::to_string(ram.size()) + " bytes, expected " + std::to_string(m->ram().size()));
             m->powerOn();

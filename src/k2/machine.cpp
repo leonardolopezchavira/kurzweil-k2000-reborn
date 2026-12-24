@@ -36,6 +36,12 @@ std::array<uint8_t, 1024> fontArray(const std::vector<uint8_t>& v) {
 
 }  // namespace
 
+bool knownFxRom(const Roms& roms) {
+    uint64_t h = 0xCBF29CE484222325u;  // FNV-1a
+    for (uint8_t b : roms.fx) h = (h ^ b) * 0x100000001B3u;
+    return h == 0xD71224D7D4619104u;
+}
+
 std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
     const struct { const char* name; const std::vector<uint8_t>& data; size_t size; } files[] = {
         {"eng_hi.bin", r.engHi, kEngineHalf}, {"eng_lo.bin", r.engLo, kEngineHalf},
