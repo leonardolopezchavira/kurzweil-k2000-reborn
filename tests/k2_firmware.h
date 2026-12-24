@@ -20,17 +20,24 @@ inline k2::Roms loadRoms(const std::string& dir) {
 }
 
 #ifdef K2_ROM_DIR
-// A powered-on machine with the real ROMs, or null (and "skip") when there is no ROM folder.
+#include "check.h"
+
+// A powered-on machine with the real ROMs, or null: "skip" when there are no ROM files at all, a failed test
+// when some are missing or wrong.
 inline std::unique_ptr<k2::Machine> firmwareMachine() {
     const k2::Roms roms = loadRoms(K2_ROM_DIR);
-    if (roms.engHi.empty()) {
+    if (roms.engHi.empty() && roms.engLo.empty() && roms.setupHi.empty() && roms.setupLo.empty() && roms.font.empty()) {
         std::printf("  skip: no ROMs in %s\n", K2_ROM_DIR);
         return nullptr;
     }
     std::string err;
     auto m = k2::Machine::create(roms, err);
-    if (!m) std::printf("  FAIL %s\n", err.c_str());
-    else m->powerOn();
+    if (m) {
+        m->powerOn();
+    } else {
+        std::printf("  FAIL %s\n", err.c_str());
+        ++ens_test::failures();
+    }
     return m;
 }
 #endif

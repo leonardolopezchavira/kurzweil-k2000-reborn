@@ -124,8 +124,11 @@ TEST(fw_early_button) {
     auto m = firmwareMachine();
     if (!m) return;
     m->run(100 * kMs);
+    press(*m, Button::Plus);  // harmless in the menu; ENTER here would start the reset by itself
+    m->run(3000 * kMs);
+    CHECK(shows(*m, "HARD RESET"));
     press(*m, Button::Enter);
-    CHECK(hardReset(*m));
+    CHECK(toProgramPage(*m));
 }
 
 TEST(fw_plus_changes_program) {
