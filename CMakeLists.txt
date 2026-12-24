@@ -29,10 +29,14 @@ target_link_libraries(ens_m68k PUBLIC ens_common)
 add_library(k2_sound STATIC src/hobbes/microcode.cpp src/hobbes/hobbes.cpp src/calvin/calvin.cpp)
 target_link_libraries(k2_sound PUBLIC ens_common)
 
+# The effects unit.
+add_library(k2_fx STATIC src/fx/hd6303.cpp)
+target_link_libraries(k2_fx PUBLIC ens_common)
+
 # The K2000 around it.
 add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp
   src/k2/machine.cpp)
-target_link_libraries(k2_core PUBLIC ens_m68k k2_sound)
+target_link_libraries(k2_core PUBLIC ens_m68k k2_sound k2_fx)
 
 # Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
 add_library(ens_m68k_harte STATIC src/m68k/harte_format.cpp)

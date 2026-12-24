@@ -1,5 +1,5 @@
 #pragma once
-// Reads data/hobbes_ref.txt (made by decode/hobbes_ref.py) and repeats its inputs and hashes.
+// Reads data/hobbes_ref.txt and fx_ref.txt (made by decode/hobbes_ref.py and fx_ref.py) and repeats its inputs and hashes.
 #include <fstream>
 #include <string>
 #include <vector>
@@ -12,8 +12,8 @@ struct RefCase {
     uint64_t hash;
 };
 
-inline std::vector<RefCase> refCases(const std::string& kind) {
-    std::ifstream f(ENS_TEST_DATA_DIR "/hobbes_ref.txt");
+inline std::vector<RefCase> refCases(const std::string& kind, const std::string& file = "hobbes_ref.txt") {
+    std::ifstream f(ENS_TEST_DATA_DIR "/" + file);
     std::vector<RefCase> out;
     for (RefCase c; f >> c.kind >> std::hex >> c.a >> c.b >> c.code >> c.hash;)
         if (c.kind == kind) out.push_back(c);
