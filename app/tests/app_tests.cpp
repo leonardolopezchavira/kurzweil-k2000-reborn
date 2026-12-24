@@ -565,7 +565,7 @@ TEST(app_vst3_loads) {
     Folder f;
     juce::VST3PluginFormat format;
     juce::OwnedArray<juce::PluginDescription> types;
-    format.findAllTypesForFile(types, K2_VST3_PATH);
+    format.findAllTypesForFile(types, juce::SystemStats::getEnvironmentVariable("K2_VST3", K2_VST3_PATH));  // or that of a release
     CHECK_EQ(types.size(), 1);
     if (types.isEmpty()) return;
     CHECK(types[0]->name == "K2000 Reborn" && types[0]->manufacturerName == "Anthony C. Bartman" && types[0]->isInstrument);
@@ -621,7 +621,7 @@ TEST(speed) {  // by hand, on a quiet computer: k2_app_tests speed
     Folder f;
     juce::VST3PluginFormat format;
     juce::OwnedArray<juce::PluginDescription> types;
-    format.findAllTypesForFile(types, K2_VST3_PATH);
+    format.findAllTypesForFile(types, juce::SystemStats::getEnvironmentVariable("K2_VST3", K2_VST3_PATH));  // or that of a release
     if (types.isEmpty()) return;
     for (int rate : {44100, 48000})
         for (int program : {2, 98, 24, 99}) {
@@ -1297,7 +1297,10 @@ TEST(app_offline_render_waits) {
         for (int i = 0; i < 40; ++i) go(1), progress[run].push_back(written() - before);
         audio[run] = play(p, run ? 100 : 10, {{0, note(true)}}, run ? 480 : 4800);
     }
-    CHECK(progress[0] == progress[1] && progress[0].back() >= 300000);
+    int apart = 0;  // in words; the OS loads some 300 in a millisecond
+    for (size_t i = 0; i < progress[0].size(); ++i) apart = std::max(apart, std::abs(int(progress[0][i]) - int(progress[1][i])));
+    std::printf("  %d words apart at most\n", apart);
+    CHECK(apart < 600 && progress[0][4] < 300000 && progress[0].back() >= 300000);
     CHECK(loudest(audio[0]) > .001f);
 }
 

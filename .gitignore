@@ -6,3 +6,4 @@ testdata/
 *.log
 __pycache__/
 .superpowers/
+dist/

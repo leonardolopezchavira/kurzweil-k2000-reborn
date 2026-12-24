@@ -1,7 +1,10 @@
 # K2000 Reborn
 
-An emulator of the Kurzweil K2000 that runs its original operating system (v1.0C) and the original firmware of its
-effects unit: a standalone app and a VST3 for Windows. Early work.
+![The panel](docs/panel.png)
+
+An emulator of the Kurzweil K2000 that runs its original operating system (v3.87C or v1.0C) and the original firmware of
+its effects unit: a standalone app and a VST3 for Windows and Linux. It has 64 MB of sample RAM and reads K2000 files,
+floppy, hard disk and CD images. How to use it: [guide](docs/guide.md).
 
 ROMs are not included. `python tools/get_roms.py <folder with your ROM dumps>` copies the files it needs to `roms/`:
 engine and setup ROMs, the display font, the eight sample ROMs and the effects unit's ROM.
@@ -25,11 +28,34 @@ JUCE 8.0.16 is downloaded, or taken from `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder
 Windows audio drivers only. Both programs are then in `build-app/app/K2000Reborn_artefacts/Release`. On the first start,
 press Settings and choose the folder with your ROM files; their names don't matter. The first start takes some seconds.
 
+## Disks
+
+Below the keyboard are the K2000's three drives. Click one to open an image, make an empty one, or eject; or drop files on
+the window. Then load on the K2000's own Disk page.
+
+- Floppy: images of 720K or 1.44M.
+- SCSI 0 and SCSI 1: hard disk images, `.iso`, or `.cue` with its `.bin`.
+- Loose files (`.KRZ`, `.K25`, `.K26`, `.MID`, `.WAV`, `.AIF`) and folders become a read-only disk at SCSI 1.
+
+What the K2000 saves goes straight into the image file. An image that is write-protected, or open in another program, is
+read only. Your samples are saved with the DAW's project, unlike on the real K2000; of the disks only their paths are.
+OS v1.0C can hang when a disk is taken out while it loads, or can't be read: Settings, Restart machine.
+
+## The OS versions
+
+v3.87C runs when its two ROM files (`eng387_hi`, `eng387_lo`) are in the ROM folder, else v1.0C. Settings switches between
+them; each has its own memory. A project opens with the version it was saved with.
+
+## Installing
+
 Install the VST3 by copying the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an
-administrator). Settings and the app's memory are in `%APPDATA%\K2000 Reborn`; a plugin's memory is in its DAW project.
+administrator). Settings and the app's memory are in `%APPDATA%\K2000 Reborn` (Linux:
+`~/.config/K2000 Reborn`); a plugin's memory is in its DAW project.
 
 The checks: `build-app\...\k2_app_tests.exe app_`. `speed` instead of `app_` measures the plugin (a minute, on a quiet
 computer).
+
+Releases: `tools/dist.ps1` on Windows, `tools/dist.sh` on Linux.
 
 ## k2emu, without a window
 

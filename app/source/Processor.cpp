@@ -449,7 +449,7 @@ void K2Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer
         done = until;
     };
     const auto render = [&](int until) {
-        // Offline, a disk's answer is waited for: in steps this short, so that a load takes the same time whatever the block size.
+        // Offline, a disk's answer is waited for: in steps this short, so that a load takes the same time, to a millisecond.
         while (done < until) play(isNonRealtime() ? std::min(until, done + 48) : until);
     };
     for (const auto event : in_) {
