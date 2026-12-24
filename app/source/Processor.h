@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -35,6 +36,7 @@ public:
     juce::AudioProcessorValueTreeState& params() { return params_; }
     juce::PropertiesFile& settings() { return settings_; }
     bool isStandalone() const { return standalone_; }
+    void timerCallback() override;  // every 2 s
 
     const juce::String getName() const override { return "K2000 Reborn"; }
     void prepareToPlay(double rate, int maxBlock) override;
@@ -46,7 +48,7 @@ public:
     bool isBusesLayoutSupported(const BusesLayout&) const override;
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override;
-    double getTailLengthSeconds() const override { return 0; }
+    double getTailLengthSeconds() const override { return std::numeric_limits<double>::infinity(); }  // the machine never stops
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     int getNumPrograms() override { return 1; }
@@ -60,11 +62,11 @@ public:
 private:
     using Bytes = std::vector<uint8_t>;
     static BusesProperties buses();
-    void start(Bytes ram);  // empty: from the memory file or the factory's. stateLock_ is held
+    // ram empty: the project's, the memory file's, or the factory's (its file's, if not given). stateLock_ is held
+    void start(Bytes ram, Bytes factory = {});
     void makeFactoryRam(k2::Roms roms);
     Bytes currentRam();
     bool saveMemory();
-    void timerCallback() override { saveMemory(); }
     juce::File file(const char* name) const { return folder_.getChildFile(name); }
 
     const bool standalone_;
@@ -74,7 +76,13 @@ private:
     std::array<std::atomic<float>*, k2::kControls> controls_;
     std::atomic<float>* volume_;
 
+    juce::InterProcessLock window_;  // of the standalone that saves the memory file
+    const bool first_;               // this one
+    int ticks_ = 0;                  // of the timer
+
     std::recursive_mutex stateLock_;  // all below
+    juce::String triedFolder_;        // without all ROMs in it
+    bool unread_ = false;             // the memory file is there but could not be read: hands off
     juce::String message_, note_;     // what stops the engine; what the user should know about the memory
     juce::String projectOs_, projectMemory_;  // as the project had it, while no engine holds it
     std::thread worker_;

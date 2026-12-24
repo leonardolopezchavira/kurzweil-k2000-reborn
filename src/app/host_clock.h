@@ -16,8 +16,8 @@ public:
         const bool jumped = running_ && std::abs(ppq - expected_) > 1 / 24.;
         if (running_ && (!playing || jumped)) message(0, &stop, 1);
         if (playing && (!running_ || jumped)) {
-            const int64_t sixteenth = std::min<int64_t>(0x3FFF, int64_t(std::ceil(ppq * 4 - 1e-6)));
-            next_ = sixteenth * 6;
+            next_ = int64_t(std::ceil(ppq * 4 - 1e-6)) * 6;
+            const int64_t sixteenth = std::min<int64_t>(0x3FFF, next_ / 6);  // as far as the message goes
             if (sixteenth) {
                 const uint8_t position[] = {0xF2, uint8_t(sixteenth & 127), uint8_t(sixteenth >> 7)};
                 message(0, position, 3);

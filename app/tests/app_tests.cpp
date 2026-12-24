@@ -2,6 +2,9 @@
 #include <atomic>
 #include <functional>
 #include <thread>
+#ifdef _WIN32
+#include <share.h>
+#endif
 
 #include "Panel.h"
 #include "Processor.h"
@@ -382,6 +385,97 @@ TEST(app_memory_file) {
         CHECK(started(p) && p.message().contains(".old"));
     }
     CHECK(f.dir.getChildFile("memory-1.0C.nv.old").loadFileAsString() == "short" && file.getSize() == 0x42000);
+}
+
+TEST(app_folder_chosen_in_another_instance) {
+    if (noRoms()) return;
+    Folder f(false);
+    f.dir.getChildFile("factory-1.0C.nv").replaceWithData(savedRam().data(), savedRam().size());
+    K2Processor a(false), b(false);
+    for (auto* p : {&a, &b}) p->prepareToPlay(48000, 480);
+    b.timerCallback();
+    CHECK(!started(a) && !started(b));
+    juce::String err;
+    CHECK(a.setRomFolder(juce::File(K2_ROM_DIR), err));
+    b.timerCallback();
+    CHECK(started(b) && b.message().isEmpty());
+}
+
+TEST(app_never_goes_to_sleep) {  // the machine runs, and its panel works, without notes too
+    Folder f(false);
+    CHECK(std::isinf(K2Processor(false).getTailLengthSeconds()));
+}
+
+TEST(app_second_window) {
+    if (noRoms()) return;
+    Folder f;
+    const auto file = f.dir.getChildFile("memory-1.0C.nv");
+    std::string first, second;
+    {
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+        for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
+        CHECK(file.exists());
+        std::thread([&] {  // the lock belongs to a thread, so another one stands in for the other program
+            {
+                K2Processor q(true);
+                q.prepareToPlay(48000, 480);
+                CHECK(started(q) && q.message().contains("already open"));
+                q.eraseMemory();
+                play(q, 150, {{0, juce::MidiMessage::programChange(1, 5)}});
+                CHECK_EQ(std::atoi(chosen(q).c_str()), 5);
+                CHECK(file.exists());
+            }
+        }).join();
+        CHECK(p.message().isEmpty());
+    }
+    K2Processor p(true);
+    p.prepareToPlay(48000, 480);
+    CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+}
+
+#ifdef _WIN32
+TEST(app_memory_file_in_use) {  // by a backup program, say: it is not touched
+    if (noRoms()) return;
+    Folder f;
+    const auto file = f.dir.getChildFile("memory-1.0C.nv");
+    auto mine = savedRam();
+    mine[100] ^= 0xFF;
+    file.replaceWithData(mine.data(), mine.size());
+    {
+        std::FILE* held = _fsopen(file.getFullPathName().toRawUTF8(), "rb", _SH_DENYRW);
+        CHECK(held);
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        CHECK(started(p) && p.message().contains("could not be read"));
+        if (held) std::fclose(held);
+        for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
+    }
+    juce::MemoryBlock now;
+    file.loadFileAsData(now);
+    CHECK(now == juce::MemoryBlock(mine.data(), mine.size()));
+}
+#endif
+
+TEST(app_first_start_everything_wrong) {  // unreadable project memory arrives while the factory's is made, and that can't be saved
+    if (noRoms()) return;
+    Folder f;
+    const auto factory = f.dir.getChildFile("factory-1.0C.nv");
+    factory.deleteFile();
+    factory.getChildFile("in the way").create();
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    CHECK(p.message().contains("First start"));
+    juce::XmlElement xml("K2000Reborn");
+    auto* m = xml.createNewChildElement("MEMORY");
+    m->setAttribute("os", "1.0C");
+    m->addTextElement("nonsense");
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary(xml, state);
+    load(p, state);
+    CHECK(waitUntil([&] { return started(p); }, 30000));
+    CHECK(p.message().contains("damaged") && memoryIn(stateOf(p)) == "1.0C:nonsense");
 }
 
 TEST(app_vst3_loads) {

@@ -425,6 +425,15 @@ TEST(rom_id) {
     CHECK(!k2::app::romSlot(roms, "pcm5h") && !k2::app::romName({}));
 }
 
+TEST(host_clock_late_in_a_long_song) {  // the position message ends at 4096 quarter notes, the clock does not
+    for (double ppq : {4095., 4096., 4800., 14400.}) {
+        k2::app::HostClock clock;
+        int ticks = 0, positions = 0;
+        clock.run(true, ppq, 1 / 24000., 2000, [&](int, const uint8_t* d, int n) { ticks += d[0] == 0xF8; positions += n == 3 && d[1] < 128 && d[2] < 128; });
+        CHECK(ticks == 2 && positions == 1);
+    }
+}
+
 TEST(host_clock_nonsense) {  // from a host: at most a message a frame, and it ends
     const double inf = INFINITY, nan = NAN;
     for (double ppq : {0., 1e300, inf, nan, -inf})

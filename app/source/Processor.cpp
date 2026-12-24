@@ -85,12 +85,13 @@ juce::AudioProcessor::BusesProperties K2Processor::buses() {
 
 K2Processor::K2Processor(bool standalone)
     : AudioProcessor(buses()), standalone_(standalone), folder_(settingsFolder()),
-      settings_(folder_.getChildFile("settings.xml"), settingsOptions()), params_(*this, nullptr, "PARAMETERS", layout()) {
+      settings_(folder_.getChildFile("settings.xml"), settingsOptions()), params_(*this, nullptr, "PARAMETERS", layout()),
+      window_("K2000 Reborn " + juce::String::toHexString(folder_.hashCode64())), first_(standalone && window_.enter(0)) {
     for (size_t i = 0; i < controls_.size(); ++i) controls_[i] = params_.getRawParameterValue(kControlIds[i]);
     volume_ = params_.getRawParameterValue("volume");
     in_.ensureSize(kMidiBuffer);
     out_.ensureSize(kMidiBuffer);
-    if (standalone_) startTimer(60000);
+    startTimer(2000);
 }
 
 K2Processor::~K2Processor() {
@@ -101,7 +102,8 @@ K2Processor::~K2Processor() {
 
 juce::String K2Processor::message() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    return message_.isNotEmpty() ? message_ : note_;
+    if (message_.isNotEmpty() || note_.isNotEmpty()) return message_.isNotEmpty() ? message_ : note_;
+    return standalone_ && !first_ ? "K2000 Reborn is already open. Changes to the memory are not saved in this window." : "";
 }
 
 juce::File K2Processor::romFolder() {
@@ -123,6 +125,14 @@ bool K2Processor::setRomFolder(const juce::File& folder, juce::String& err) {
     return true;
 }
 
+void K2Processor::timerCallback() {
+    const std::lock_guard<std::recursive_mutex> lock(stateLock_);
+    if (++ticks_ % 30 == 0) saveMemory();
+    if (engine_ || message_.isEmpty()) return;
+    settings_.reload();  // another instance may have chosen the folder
+    if (romFolder().getFullPathName() != triedFolder_) start({});
+}
+
 // The memory of the machine now running, or nothing.
 K2Processor::Bytes K2Processor::currentRam() {
     const juce::ScopedLock lock(getCallbackLock());
@@ -130,8 +140,8 @@ K2Processor::Bytes K2Processor::currentRam() {
 }
 
 bool K2Processor::saveMemory() {
-    if (!standalone_) return true;
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
+    if (!first_ || unread_) return true;
     const Bytes ram = currentRam();
     const bool good = ram.empty() || save(file(kMemoryFile), ram);
     const juce::String problem = "The memory could not be saved to " + file(kMemoryFile).getFullPathName();
@@ -148,17 +158,19 @@ void K2Processor::restartMachine() {
 void K2Processor::eraseMemory() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     projectOs_ = projectMemory_ = note_ = {};
-    if (standalone_) file(kMemoryFile).deleteFile();
-    start({});
+    unread_ = false;
+    if (first_) file(kMemoryFile).deleteFile();
+    start(load(file(kFactoryFile)));
 }
 
-void K2Processor::start(Bytes ram) {
+void K2Processor::start(Bytes ram, Bytes factory) {
     if (working_) return;  // the worker starts it
     k2::Roms roms;
     settings_.reload();  // another instance may have chosen the folder
     const auto folder = romFolder();
     const auto missing = findRoms(folder, roms);
     if (!missing.isEmpty()) {
+        triedFolder_ = folder.getFullPathName();
         message_ = folder == juce::File() ? juce::String("Choose the folder with the K2000's ROM files.")
                                           : "Not in " + folder.getFullPathName() + ": " + missing.joinIntoString(", ");
         return;
@@ -182,13 +194,16 @@ void K2Processor::start(Bytes ram) {
     if (ram.empty() && standalone_) {
         const auto f = file(kMemoryFile);
         ram = load(f);
-        if (f.existsAsFile() && ram.size() != kRamSize) {
-            f.moveFileTo(file((juce::String(kMemoryFile) + ".old").toRawUTF8()));
-            note_ = "The memory file was not usable. It is kept as " + f.getFileName() + ".old";
+        unread_ = ram.empty() && f.getSize() > 0;
+        if (!unread_ && f.existsAsFile() && ram.size() != kRamSize) {
+            const auto old = file((juce::String(kMemoryFile) + ".old").toRawUTF8()).getNonexistentSibling();
+            unread_ = first_ && !f.moveFileTo(old);
+            if (!unread_) note_ = "The memory file was not usable. It is kept as " + (first_ ? old : f).getFileName();
             ram.clear();
         }
+        if (unread_) note_ = f.getFullPathName() + " could not be read. Changes are not saved until you start the app again or erase the memory.";
     }
-    if (ram.empty()) ram = load(file(kFactoryFile));
+    if (ram.empty()) ram = factory.empty() ? load(file(kFactoryFile)) : std::move(factory);
     if (ram.size() != kRamSize) {
         message_ = "First start: setting up the memory. This takes a few seconds.";
         working_ = true;
@@ -216,7 +231,7 @@ void K2Processor::makeFactoryRam(k2::Roms roms) {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     working_ = false;
     if (ram.empty()) message_ = juce::String(err);
-    else start(projectMemory_.isEmpty() || note_.isNotEmpty() ? ram : Bytes{});
+    else start({}, ram);
 }
 
 void K2Processor::prepareToPlay(double rate, int) {
