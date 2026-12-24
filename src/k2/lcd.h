@@ -17,9 +17,12 @@ public:
     uint8_t readData();
     std::string line(int row) const;  // text row 0..7 as 40 ASCII characters
     bool pixel(int x, int y) const;
+    static constexpr int kPictureSize = 240 * 64 / 8;
+    void picture(uint8_t* out) const;  // every pixel, row by row, bit 7 left
     uint32_t unknownCommands() const { return unknown_; }
 
 private:
+    int row(int cell, int y) const;  // the 6 pixels of a cell, bit 5 left
     uint8_t& at(uint32_t addr) { return mem_[addr & 0x1FFF]; }
     uint8_t at(uint32_t addr) const { return mem_[addr & 0x1FFF]; }
 

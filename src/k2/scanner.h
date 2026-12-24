@@ -18,6 +18,7 @@ public:
     void wheel(int clicks);                // positive = clockwise
     void key(uint8_t note, uint8_t vel);   // velocity 0 = key up
     void control(Control c, int value);    // pitch wheel 0..16383, centre 8192; the others 0..127, switches on from 64
+    bool waiting() const { return in_ != out_; }  // the OS has not taken everything yet
     int room() const { return int(queue_.size() - (in_ - out_)); }  // free bytes of what waits for the OS
     bool next(uint8_t& byte);              // next byte for the OS
     void fromOs(uint8_t byte);

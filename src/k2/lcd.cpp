@@ -54,14 +54,25 @@ std::string Lcd::line(int row) const {
     return s;
 }
 
-bool Lcd::pixel(int x, int y) const {
-    const int cell = x / 6, bit = 5 - x % 6;
+bool Lcd::pixel(int x, int y) const { return row(x / 6, y) >> (5 - x % 6) & 1; }
+
+void Lcd::picture(uint8_t* out) const {
+    for (int y = 0; y < 64; ++y)
+        for (int cell = 0; cell < 40; cell += 4, out += 3) {  // 4 cells of 6 pixels are 3 bytes
+            const uint32_t v = uint32_t(row(cell, y) << 18 | row(cell + 1, y) << 12 | row(cell + 2, y) << 6 | row(cell + 3, y));
+            out[0] = uint8_t(v >> 16);
+            out[1] = uint8_t(v >> 8);
+            out[2] = uint8_t(v);
+        }
+}
+
+int Lcd::row(int cell, int y) const {
     const uint8_t c = at(uint32_t(textHome_ + y / 8 * textColumns_ + cell));
-    const bool text = (font_[size_t((c & 127) * 8 + y % 8)] >> bit) & 1;
-    const bool graphic = (at(uint32_t(graphicHome_ + y * graphicColumns_ + cell)) >> bit) & 1;
-    if (!(display_ & 4)) return (display_ & 8) && graphic;
+    const int text = font_[size_t((c & 127) * 8 + y % 8)] & 63;
+    const int graphic = at(uint32_t(graphicHome_ + y * graphicColumns_ + cell)) & 63;
+    if (!(display_ & 4)) return display_ & 8 ? graphic : 0;
     if (!(display_ & 8)) return text;
-    return combine_ == 1 ? text != graphic : combine_ == 3 ? text && graphic : text || graphic;
+    return combine_ == 1 ? text ^ graphic : combine_ == 3 ? text & graphic : text | graphic;
 }
 
 }  // namespace k2

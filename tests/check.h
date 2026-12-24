@@ -2,6 +2,7 @@
 // Tiny test registry: TEST(name) { CHECK(...); CHECK_EQ(a, b); }
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <type_traits>
 #include <vector>
 
@@ -66,6 +67,39 @@ void check_eq(const A& a, const B& b, const char* sa, const char* sb, const char
     std::printf("\n    right = ");
     print_value(b);
     std::printf("\n");
+}
+
+// Usage: [text | -text]...  runs the tests whose name contains one of the texts and none of the -texts.
+inline bool wanted(const char* name, int argc, char** argv) {
+    bool any = false, hit = false;
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i][0] == '-') {
+            if (std::strstr(name, argv[i] + 1)) return false;
+        } else {
+            any = true;
+            hit = hit || std::strstr(name, argv[i]);
+        }
+    }
+    return hit || !any;
+}
+
+inline int run(int argc, char** argv) {
+    int passed = 0, failed = 0;
+    for (const auto& c : registry()) {
+        if (!wanted(c.name, argc, argv)) continue;
+        failures() = 0;
+        std::printf("[ RUN  ] %s\n", c.name);
+        c.fn();
+        if (failures() == 0) {
+            ++passed;
+            std::printf("[  OK  ] %s\n", c.name);
+        } else {
+            ++failed;
+            std::printf("[ FAIL ] %s\n", c.name);
+        }
+    }
+    std::printf("%d passed, %d failed\n", passed, failed);
+    return failed == 0 ? 0 : 1;
 }
 
 }  // namespace ens_test

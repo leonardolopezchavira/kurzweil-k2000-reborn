@@ -2,8 +2,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <random>
 #include <vector>
 
+#include "app/engine.h"
+#include "app/midi_split.h"
 #include "app/resampler.h"
 #include "check.h"
 #include "k2/output.h"
@@ -40,6 +43,59 @@ std::vector<Frame> noise(size_t frames) {
 
 bool same(const std::vector<Frame>& a, const std::vector<Frame>& b, size_t frames) {
     return a.size() >= frames && b.size() >= frames && !std::memcmp(a.data(), b.data(), frames * sizeof(Frame));
+}
+
+using k2::Control;
+using k2::app::Engine;
+using Bytes = std::vector<uint8_t>;
+
+std::unique_ptr<Engine> started(const Bytes& ram, double rate = 48000) {
+    std::string err;
+    auto e = Engine::create(loadRoms(K2_ROM_DIR), ram, err);
+    if (e) e->prepare(rate);
+    else std::printf("  skip: %s\n", err.c_str());
+    return e;
+}
+std::unique_ptr<Engine> started(double rate = 48000) { return started(savedRam(), rate); }
+
+struct Event {
+    int frame;
+    Bytes data;
+};
+using Audio = std::array<std::vector<float>, 10>;
+
+// Plays the events, their frames counted from here, in blocks of the sizes given, one after the other and again.
+Audio play(Engine& e, int frames, const std::vector<Event>& events = {}, const std::vector<int>& blocks = {512}) {
+    Audio a;
+    for (auto& v : a) v.resize(size_t(frames));
+    size_t next = 0, block = 0;
+    for (int at = 0; at < frames;) {
+        const int end = std::min(frames, at + blocks[block++ % blocks.size()]);
+        while (at < end) {
+            for (; next < events.size() && events[next].frame == at; ++next)
+                CHECK(e.midi(events[next].data.data(), int(events[next].data.size())));
+            const int stop = next < events.size() ? std::min(end, events[next].frame) : end;
+            float* out[10];
+            for (size_t k = 0; k < 10; ++k) out[k] = a[k].data() + at;
+            e.render(out, stop - at);
+            at = stop;
+        }
+    }
+    return a;
+}
+
+float loudest(const std::vector<float>& v, size_t from = 0) {
+    float most = 0;
+    for (size_t i = from; i < v.size(); ++i) most = std::max(most, std::abs(v[i]));
+    return most;
+}
+
+// The line of the program chosen on channel 1.
+std::string chosen(Engine& e) { return e.machine().lcd.line(3).substr(20); }
+
+void click(Engine& e, Button b) {
+    for (int16_t down : {int16_t(1), int16_t(0)}) CHECK(e.post({k2::app::PanelEvent::Button, uint8_t(b), down}));
+    play(e, 19200);
 }
 
 }  // namespace
@@ -104,4 +160,251 @@ TEST(pair_filter_is_output) {
         for (size_t side = 0; side < 2; ++side) worst = std::max(worst, std::abs(f[side] + f[side + 2] + f[side + 4] + f[side + 6] - double(mix[side])));
     }
     CHECK(worst < 3e-7);  // the mix is a float
+}
+
+TEST(midi_split) {
+    k2::app::MidiSplit split;
+    const auto fed = [&](const Bytes& bytes) {
+        std::vector<Bytes> out;
+        for (uint8_t b : bytes) split.feed(b, [&](const uint8_t* d, int n) { out.emplace_back(d, d + n); });
+        return out;
+    };
+    using Messages = std::vector<Bytes>;
+    CHECK(fed({0x55, 0x11}).empty());
+    CHECK(fed({0x90, 0x3C, 0x64, 0x3E, 0x64}) == (Messages{{0x90, 0x3C, 0x64}, {0x90, 0x3E, 0x64}}));
+    CHECK(fed({0xF0, 0x01, 0xF8, 0x02, 0xF7}) == (Messages{{0xF8}, {0xF0, 0x01, 0x02, 0xF7}}));
+    CHECK(fed({0x3C, 0xC5, 0x07, 0xD0, 0x10, 0x11}) == (Messages{{0xC5, 0x07}, {0xD0, 0x10}, {0xD0, 0x11}}));
+    CHECK(fed({0xF2, 0x01, 0x02, 0x03, 0xF6, 0xF7}) == (Messages{{0xF2, 0x01, 0x02}, {0xF6}}));
+    CHECK(fed({0xF0, 0x01, 0x80, 0x3C, 0x40}) == (Messages{{0x80, 0x3C, 0x40}}));  // a SysEx cut off
+    Bytes sysex(65536, 0x11);
+    sysex.front() = 0xF0;
+    sysex.back() = 0xF7;
+    CHECK(fed(sysex) == Messages{sysex});
+    sysex.insert(sysex.begin() + 1, 5000, 0x22);
+    CHECK(fed(sysex).empty());
+    CHECK(fed({0x90, 0x3C, 0x64}) == (Messages{{0x90, 0x3C, 0x64}}));
+}
+
+TEST(lcd_picture_is_pixels) {
+    auto m = running();
+    if (!m) return;
+    for (Button b : {Button::Program, Button::Edit, Button::Song}) {
+        press(*m, b);
+        std::array<uint8_t, k2::Lcd::kPictureSize> p;
+        m->lcd.picture(p.data());
+        int wrong = 0, lit = 0;
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 240; ++x) {
+                const bool on = p[size_t(y * 30 + x / 8)] >> (7 - x % 8) & 1;
+                wrong += on != m->lcd.pixel(x, y);
+                lit += on;
+            }
+        CHECK(wrong == 0 && lit > 500);
+    }
+}
+
+TEST(engine_equals_machine) {
+    auto e = started();
+    if (!e) return;
+    auto m = firmwareMachine();
+    m->setRam(savedRam());
+    m->powerOn();
+    while (!shows(*m, "ProgramMode")) m->run(100 * kMs);
+    m->run(500 * kMs);
+    const Bytes notes{0x90, 60, 100, 0x90, 64, 100};
+    m->midi(notes.data(), int(notes.size()));
+    const Audio a = play(*e, 48000, {{0, notes}});
+    k2::PairFilter filter;
+    int wrong = 0;
+    for (size_t i = 0; i < 48000; ++i) {
+        double x[1][8];
+        m->render(x, 1);
+        filter.process(x[0]);
+        for (size_t k = 0; k < 8; ++k) wrong += a[k + 2][i] != float(x[0][k]);
+        for (size_t side = 0; side < 2; ++side) wrong += a[side][i] != float((x[0][side] + x[0][side + 2] + x[0][side + 4] + x[0][side + 6]) * .25);
+    }
+    CHECK_EQ(wrong, 0);
+    CHECK(loudest(a[0]) > .02f);
+}
+
+TEST(engine_block_sizes) {
+    std::vector<Event> events{{0, {0xC0, 9}}};
+    for (int i = 0; i < 12; ++i) {
+        events.push_back({5000 + i * 6007, {0x90, uint8_t(48 + i * 3), 100}});
+        events.push_back({5001 + i * 6007, {0xE0, 0, uint8_t(64 + i)}});
+        events.push_back({9000 + i * 6007, {0x80, uint8_t(48 + i * 3), 64}});
+        if (i == 6) events.push_back({9000 + i * 6007, {0xC0, 23}});
+    }
+    for (double rate : {48000., 44100., 96000.}) {
+        Audio first;
+        for (const std::vector<int>& blocks : {std::vector<int>{64}, {1}, {441}, {4096}, {3, 1000, 17, 5000}}) {
+            auto e = started(rate);
+            if (!e) return;
+            const Audio a = play(*e, int(rate * 1.8), events, blocks);
+            CHECK(loudest(a[0]) > .02f);
+            if (first[0].empty()) first = a;
+            CHECK(a == first);
+        }
+    }
+}
+
+TEST(engine_latency) {
+    auto m = running();
+    if (!m) return;
+    m->effects = false;
+    const auto first = [](const auto& level, int n) {
+        for (int i = 0; i < n; ++i)
+            if (std::abs(level(i)) > 1e-5) return i;
+        return -1;
+    };
+    const uint8_t note[] = {0x90, 60, 127};
+    m->midi(note, 3);
+    std::vector<Frame> dry(4800);
+    m->render(raw(dry), 4800);
+    const int plain = first([&](int i) { return dry[size_t(i)][0]; }, 4800);
+    CHECK(plain > 0);
+    for (double rate : {44100., 48000., 96000.}) {
+        auto e = started(rate);
+        const Audio a = play(*e, int(rate / 10), {{0, {0x90, 60, 127}}});
+        const int late = first([&](int i) { return a[2][size_t(i)]; }, int(rate / 10));
+        std::printf("  %.0f Hz: %d frames, plus the machine's %d at 48000\n", rate, e->latency(), plain);
+        CHECK(std::abs(late - plain * rate / 48000 - e->latency()) <= 12 * rate / 48000);  // the filter's slope, and the OS's own time
+    }
+}
+
+TEST(engine_controls) {
+    auto e = started();
+    if (!e) return;
+    std::mt19937 random(1);
+    Bytes last(128);  // by controller; 0: pressure, 1..: as sent, 100, 101: pitch wheel
+    const auto listen = [&] {
+        e->midiOut([&](int, const uint8_t* d, int) {
+            if (d[0] == 0xD0) last[0] = d[1];
+            if (d[0] == 0xB0) last[d[1]] = d[2];
+            if (d[0] == 0xE0) last[100] = d[1], last[101] = d[2];
+        });
+    };
+    for (int i = 0; i < 10000; ++i) {
+        e->set(Control(random() % 7), int(random() % 16384) & (i % 7 ? 127 : 16383));
+        if (i == 5000) e->post({k2::app::PanelEvent::Button, uint8_t(Button::Master), 1});
+        if (i == 5300) e->post({k2::app::PanelEvent::Button, uint8_t(Button::Master), 0});
+        if (i % 100 == 0) play(*e, 480), listen();
+    }
+    const int final[] = {5000, 11, 22, 127, 44, 127, 0};
+    for (int i = 0; i < k2::kControls; ++i) e->set(Control(i), final[i]);
+    play(*e, 24000);
+    listen();
+    CHECK(last[100] == (5000 & 127) && last[101] == 5000 >> 7 && last[1] == 11 && last[6] == 22 && last[0] == 127);
+    CHECK(last[4] == 44 && last[64] == 127 && last[66] == 0);
+    CHECK(shows(e->machine(), "MasterMode"));
+}
+
+TEST(engine_quick_clicks) {  // down and up in the same block
+    auto e = started();
+    if (!e) return;
+    const std::string before = chosen(*e);
+    click(*e, Button::Plus);
+    CHECK(chosen(*e) != before);
+    click(*e, Button::Minus);
+    CHECK(chosen(*e) == before);
+    e->post({k2::app::PanelEvent::Wheel, 0, 3});
+    play(*e, 19200);
+    CHECK_EQ(std::atoi(chosen(*e).c_str()), 4);
+    e->post({k2::app::PanelEvent::Key, 60, 100});
+    CHECK(loudest(play(*e, 72000)[0]) > .003f);
+    for (int i = 0; i < 256; ++i) CHECK(e->post({k2::app::PanelEvent::Key, 60, 0}));
+    CHECK(!e->post({k2::app::PanelEvent::Key, 60, 0}));
+}
+
+TEST(engine_keys_pass_automation) {  // a key is heard as soon with all controls moving
+    int heard[2] = {};
+    for (bool moving : {false, true}) {
+        auto e = started();
+        if (!e) return;
+        const uint8_t change[] = {0xC0, 1};
+        e->midi(change, 2);
+        play(*e, 48000);
+        for (int i = 0; i < 150; ++i) {
+            for (int c = 0; c < k2::kControls && moving; ++c)
+                if (c != int(Control::DataSlider)) e->set(Control(c), i * 37 % 128);
+            if (i == 100) e->post({k2::app::PanelEvent::Key, 60, 127});
+            if (loudest(play(*e, 480)[0]) > .001f && !heard[moving]) heard[moving] = i;
+        }
+    }
+    std::printf("  heard after %d and %d ms\n", heard[0] * 10 - 1000, heard[1] * 10 - 1000);
+    CHECK(heard[0] >= 100 && heard[1] >= 100 && heard[1] - heard[0] <= 5);
+}
+
+TEST(engine_picture) {
+    auto e = started();
+    if (!e) return;
+    k2::app::Picture p;
+    CHECK(!e->picture(p));
+    play(*e, 1);
+    CHECK(e->picture(p) && p.leds == 1 && p.contrast == e->machine().scanner.contrast());
+    for (int i = 0; i < 50; ++i) {  // nobody reads for 10 s
+        e->post({k2::app::PanelEvent::Wheel, 0, 1});
+        play(*e, 9600);
+    }
+    play(*e, 1600);
+    CHECK(e->picture(p));
+    std::array<uint8_t, k2::Lcd::kPictureSize> now;
+    e->machine().lcd.picture(now.data());
+    CHECK(p.pixels == now);
+    CHECK(!e->picture(p));
+    int news = 0;
+    for (int i = 0; i < 48; ++i) {
+        e->post({k2::app::PanelEvent::Wheel, 0, 1});
+        play(*e, 1000);
+        news += e->picture(p);
+    }
+    CHECK(news > 10 && news <= 31);
+}
+
+TEST(engine_volume) {
+    auto a = started(), b = started();
+    if (!a) return;
+    const std::vector<Event> note{{0, {0x90, 60, 100}}};
+    a->setVolume(.5f);
+    const Audio x = play(*a, 24000, note), y = play(*b, 24000, note);
+    int wrong = 0;
+    for (size_t i = 480; i < 24000; ++i) wrong += std::abs(x[0][i] - y[0][i] * .25f) > 1e-7f || x[2][i] != y[2][i];
+    CHECK_EQ(wrong, 0);
+    a->setVolume(0);
+    CHECK(loudest(play(*a, 4800)[0], 480) == 0);
+}
+
+TEST(engine_ram_any_time) {
+    auto e = started();
+    if (!e) return;
+    std::mt19937 random(7);
+    for (int copy = 0; copy < 12; ++copy) {
+        std::vector<Event> events{{int(random() % 100), {0xC0, uint8_t(random() % 99 + 1)}}};
+        for (int i = 0; i < 10; ++i) events.push_back({100 + i * 1000, {uint8_t(random() % 3 ? 0x90 : 0x80), uint8_t(36 + random() % 48), 90}});
+        play(*e, 11000 + int(random() % 5000), events);
+        auto again = started(e->ram());
+        play(*e, 9600);
+        CHECK(shows(again->machine(), "ProgramMode"));
+        CHECK(chosen(*again) == chosen(*e));
+    }
+}
+
+TEST(engine_restart_is_silent) {
+    auto e = started();
+    if (!e) return;
+    CHECK(loudest(play(*e, 24000, {{0, {0xB0, 64, 127, 0x90, 60, 100, 0x90, 64, 100}}})[0]) > .02f);
+    auto again = started(e->ram());
+    const Audio a = play(*again, 240000);
+    for (const auto& v : a) CHECK(loudest(v) < 1e-5f);
+}
+
+TEST(engine_first_start) {
+    std::string err;
+    const Bytes ram = Engine::factoryRam(loadRoms(K2_ROM_DIR), err);
+    if (ram.empty()) return std::puts("  skip: no ROMs"), void();
+    CHECK_EQ(ram.size(), savedRam().size());
+    auto e = started(ram);
+    CHECK(shows(e->machine(), "ProgramMode") && std::atoi(chosen(*e).c_str()) == 1);
+    CHECK(!Engine::create(loadRoms(K2_ROM_DIR), Bytes(100), err) && err.find("100 bytes") != std::string::npos);
+    CHECK(!Engine::create({}, ram, err) && err.find("eng_hi.bin") != std::string::npos);
 }
