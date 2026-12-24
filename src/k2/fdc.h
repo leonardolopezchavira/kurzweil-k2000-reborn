@@ -43,7 +43,7 @@ private:
     int at_ = 0;                                  // in buffer_
     int ids_ = 0;                                 // format: ID bytes still to come
     bool asked_ = false, loaded_ = false;
-    bool pause_ = false;                          // between the last byte read and the result
+    uint8_t pause_ = 0;                           // shown once before the result
 };
 
 }  // namespace k2

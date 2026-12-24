@@ -1,6 +1,7 @@
 #include "k2/fdc.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace k2 {
 
@@ -23,7 +24,8 @@ int Fdc::length(uint8_t c) {
 void Fdc::reset() {
     phase_ = Phase::Command;
     commandAt_ = resultCount_ = 0;
-    irq_ = sense_ = asked_ = pause_ = false;
+    irq_ = sense_ = asked_ = false;
+    pause_ = 0;
 }
 
 void Fdc::powerOn() {
@@ -51,6 +53,8 @@ void Fdc::finish(uint8_t st0, uint8_t st1) {
     resultAt_ = 0;
     resultCount_ = 7;
     phase_ = Phase::Result;
+    const int c = command_[0] & 0x1F;
+    if (c == 0x05 || c == 0x09 || c == 0x0D) pause_ = 0x30;  // the OS waits for bit 5 after these before it looks for an error
 }
 
 void Fdc::begin(Phase p, int sector) {
@@ -58,7 +62,7 @@ void Fdc::begin(Phase p, int sector) {
     const bool readable = medium_.id && !(control_ & 3) && !(command_[1] & 3) && (medium_.sectors == 1440) == (rate_ == 2);
     if (!readable) return finish(0x40, kNoAddressMark);
     if (p != Phase::Read && medium_.readOnly) return finish(0x40, kWriteProtected);
-    if (cylinder_ >= kCylinders || head_ > 1 || sector_ < 1 || sector_ > track() || (p != Phase::Format && command_[5] != 2))
+    if (cylinder_ >= kCylinders || head_ > 1 || sector_ < 1 || sector_ > last_ || (p != Phase::Format && command_[5] != 2))
         return finish(0x40, kNoData);
     phase_ = p;
     at_ = 0;
@@ -70,7 +74,7 @@ void Fdc::advance() {
     if (phase_ == Phase::Read) {
         if (full) {
             if (sector_++ == last_) {
-                pause_ = true;
+                pause_ = 0x10;
                 return finish(0x40, kEndOfTrack);
             }
             at_ = 0;
@@ -100,10 +104,7 @@ void Fdc::advance() {
 
 uint8_t Fdc::status() {
     advance();
-    if (pause_) {
-        pause_ = false;
-        return 0x10;
-    }
+    if (pause_) return std::exchange(pause_, uint8_t(0));
     switch (phase_) {
         case Phase::Read: return loaded_ ? 0xF0 : 0x70;
         case Phase::Write: return at_ < SectorPort::kSector ? 0xB0 : 0x30;
@@ -166,6 +167,8 @@ void Fdc::execute() {
             return answer({senseSt0_, seek_});
         case 0x10: return answer({0x90});
         case 0x0A:
+            last_ = 1;
+            command_[5] = 2;  // it names no size; this was the last command's
             begin(Phase::Read, 1);
             if (phase_ == Phase::Read) finish(0, 0);
             return;

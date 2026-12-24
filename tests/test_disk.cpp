@@ -369,6 +369,40 @@ TEST(fdc_errors) {
     CHECK_EQ(r.result()[1], 0x20);
 }
 
+TEST(fdc_first_after_last) {  // such a command never ended, and wrote over the tracks that follow
+    Rig r;
+    r.insert(numbered(2880));
+    r.command({0x45, 0, 0, 0, 5, 2, 4, 27, 255});
+    CHECK_EQ(r.send(Bytes(100 * 512)), 0);
+    CHECK_EQ(r.result()[1], 0x04);
+    r.command({0x46, 0, 0, 0, 5, 2, 4, 27, 255});
+    CHECK_EQ(r.data().size(), size_t(0));
+    CHECK_EQ(r.result()[1], 0x04);
+    r.command({0x4D, 0, 2, 0, 84, 0xE5});
+    CHECK_EQ(r.send(Bytes(72)), 0);
+    CHECK_EQ(r.result()[1], 0x04);
+    CHECK_EQ(r.host.writes, 0);
+    r.command({0x4A, 0});  // read ID has no last sector, and no size: that was the format's 0xE5
+    CHECK_EQ(r.result()[0] & 0xC0, 0);
+}
+
+TEST(fdc_refused_write_shows_execution) {  // the OS waits for bit 5 after every write command, whatever comes of it
+    Rig r;
+    r.insert(numbered(2880), true);
+    for (int command : {0x45, 0x49, 0x4D}) {
+        if (command == 0x4D) r.command({command, 0, 2, 18, 84, 0xE5});
+        else r.command({command, 0, 0, 0, 1, 2, 1, 27, 255});
+        CHECK_EQ(r.status(), 0x30);
+        CHECK_EQ(r.status(), 0xD0);
+        r.result();
+    }
+    r.insert(numbered(2880));
+    r.command({0x45, 0, 0, 0, 1, 2, 1, 27, 255});
+    r.fdc.insert({});  // pulled out before the first look
+    CHECK_EQ(r.status(), 0x30);
+    CHECK_EQ(r.status(), 0xD0);
+}
+
 TEST(fdc_reset) {
     Rig r;
     r.insert(numbered(2880));

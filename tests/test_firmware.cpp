@@ -337,6 +337,45 @@ TEST(fw387_floppy_save) {
     CHECK(dosFiles(fresh.disks[0].image).at("NEWFILE KRZ") == file);
 }
 
+TEST(fw387_floppy_pulled_while_saving) {
+    std::string err;
+    for (int after : {0, 1, 5}) {  // sectors written
+        Studio s;
+        if (!s.m) return;
+        makeProgram(s);
+        s.insert(k2::Drive::Floppy, k2::app::dosDisk({}, 2880, err));
+        s.press(Button::Disk);
+        s.press(Button::Soft3);
+        confirm(s, "Save selection:200...299*", Button::Soft5);
+        confirm(s, "Save as:", Button::Soft5);
+        CHECK(s.wait("Use current directory", 40));
+        s.m->scanner.button(uint8_t(Button::Soft5), true);
+        for (int ms = 0; ms < 8000 && s.disks[0].writes < after; ++ms) s.run(1);
+        CHECK(s.disks[0].writes >= after);
+        s.m->insert(k2::Drive::Floppy, {});
+        s.m->scanner.button(uint8_t(Button::Soft5), false);
+        s.run(8000);
+        for (int i = 0; i < 4; ++i) s.press(Button::Exit);
+        s.press(Button::Soft6);  // OK, in the message
+        s.press(Button::Program);
+        CHECK(s.wait("ProgramMode", 3));
+    }
+}
+
+TEST(fw387_floppy_read_only) {
+    Studio s;
+    if (!s.m) return;
+    std::string err;
+    makeProgram(s);
+    s.insert(k2::Drive::Floppy, k2::app::dosDisk({}, 2880, err), true);
+    s.press(Button::Disk);
+    s.press(Button::Soft3);
+    confirm(s, "Save selection:200...299*", Button::Soft5);
+    confirm(s, "Save as:", Button::Soft5);
+    CHECK(s.wait("Disk is write protected", 10));
+    CHECK_EQ(s.disks[0].writes, 0);
+}
+
 TEST(fw387_scsi_load) {
     Studio s;
     if (!s.m) return;
