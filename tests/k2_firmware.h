@@ -2,6 +2,7 @@
 // Reading the ROM folder (made by tools/get_roms.py), for the tests and k2emu.
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -112,11 +113,16 @@ inline bool hardReset(k2::Machine& m) {
     return toProgramPage(m);
 }
 
-// Battery RAM right after a hard reset, made once.
+// Battery RAM right after a hard reset, made once; processes of one test run share it through the file K2_SAVED_RAM.
 inline const std::vector<uint8_t>& savedRam() {
     static const std::vector<uint8_t> ram = [] {
+        const char* file = std::getenv("K2_SAVED_RAM");
+        std::vector<uint8_t> v = file ? readFile(file) : std::vector<uint8_t>{};
+        if (!v.empty()) return v;
         auto m = firmwareMachine();
-        return m && hardReset(*m) ? m->ram() : std::vector<uint8_t>{};
+        if (m && hardReset(*m)) v = m->ram();
+        if (file) std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(v.data()), std::streamsize(v.size()));
+        return v;
     }();
     return ram;
 }

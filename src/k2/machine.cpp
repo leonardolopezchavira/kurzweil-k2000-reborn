@@ -61,7 +61,7 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
 
 Machine::Machine(const Roms& r)
     : lcd(fontArray(r.font)), calvin(words(r.pcm)), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
-      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize) {}
+      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize), midi_(kMidiQueue) {}
 
 void Machine::powerOn() {
     io_.reset();
@@ -73,7 +73,7 @@ void Machine::powerOn() {
     for (auto& frame : others_) std::fill(frame, frame + 6, 0.);
     latch_ = 0;
     clock_ = target_ = nextScannerByte_ = nextMidiByte_ = made_ = 0;
-    midiIn_ = midiOut_ = 0;
+    midiIn_ = midiOut_ = sentIn_ = sentOut_ = 0;
     scannerHas_ = false;
     cpu.reset();
 }
@@ -143,6 +143,12 @@ bool Machine::midi(const uint8_t* bytes, int count) {
     return true;
 }
 
+bool Machine::midiOut(uint8_t& byte) {
+    if (sentIn_ == sentOut_) return false;
+    byte = sent_[sentOut_++ % sent_.size()];
+    return true;
+}
+
 void Machine::serve() {
     int channel;
     uint8_t byte;
@@ -151,6 +157,9 @@ void Machine::serve() {
             scanner.fromOs(byte);
             fx.levels(scanner.dry(), scanner.effect());
             fx.hear(byte);
+        } else if (channel == kMidiChannel) {
+            if (sentIn_ - sentOut_ == sent_.size()) ++sentOut_;
+            sent_[sentIn_++ % sent_.size()] = byte;
         }
     if (midiIn_ != midiOut_ && clock_ >= nextMidiByte_ && io_.receive(kMidiChannel, midi_[midiOut_ % midi_.size()])) {
         ++midiOut_;

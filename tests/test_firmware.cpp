@@ -127,3 +127,60 @@ TEST(fw_mode_buttons) {
         CHECK(shows(*m, x.title));
     }
 }
+
+TEST(fw_button_pairs) {  // manual 3-5
+    auto m = running();
+    if (!m) return;
+    const auto pair = [&](Button b) { press(*m, Button(k2::pairCode(b))); };
+    CHECK_EQ(k2::pairCode(Button::Enter), -1);
+    CHECK_EQ(k2::pairCode(Button::Up), k2::pairCode(Button::Down));
+    pair(Button::Plus);
+    CHECK_EQ(selected(*m), 100);
+    pair(Button::Soft3);
+    CHECK(shows(*m, "Select what to display"));
+    press(*m, Button::Exit);
+    for (int i = 0; i < 4; ++i) press(*m, Button::ChanUp);
+    for (int i = 0; i < 2; ++i) press(*m, Button::Soft2);  // Octav+
+    CHECK(shows(*m, "Channel:5") && shows(*m, "Xpose:24ST"));
+    pair(Button::Soft1);
+    CHECK(shows(*m, "Xpose:0ST"));
+    pair(Button::Soft6);
+    CHECK(shows(*m, "Channel:1"));
+}
+
+TEST(fw_wheels_reach_midi_out) {
+    using k2::Control;
+    auto m = running();
+    if (!m) return;
+    uint8_t b;
+    while (m->midiOut(b)) {}
+    using Bytes = std::vector<uint8_t>;
+    const struct { Control c; int value; Bytes sent; } cases[] = {
+        {Control::PitchWheel, 16383, {0xE0, 0x7F, 0x7F}}, {Control::PitchWheel, 8192, {0xE0, 0x00, 0x40}},
+        {Control::ModWheel, 85, {0xB0, 1, 85}},           {Control::DataSlider, 100, {0xB0, 6, 100}},
+        {Control::Pressure, 80, {0xD0, 62}},  // through the OS's pressure map
+        {Control::ControlPedal, 33, {0xB0, 4, 33}},
+        {Control::FootSwitch1, 127, {0xB0, 64, 127}},     {Control::FootSwitch2, 127, {0xB0, 66, 127}},
+        {Control::FootSwitch1, 0, {0xB0, 64, 0}},         {Control::FootSwitch2, 0, {0xB0, 66, 0}}};
+    uint8_t status = 0;
+    for (const auto& c : cases) {
+        m->scanner.control(c.c, c.value);
+        m->run(200 * kMs);
+        Bytes sent;
+        while (m->midiOut(b)) {
+            if (b & 0x80) status = b;
+            else if (sent.empty()) sent.push_back(status);
+            if (b < 0x80) sent.push_back(b);
+        }
+        CHECK(sent == c.sent);
+    }
+}
+
+TEST(fw_leds_follow_mode) {
+    auto m = running();
+    if (!m) return;
+    CHECK_EQ(m->scanner.leds(), 1);
+    press(*m, Button::Setup);
+    m->run(300 * kMs);
+    CHECK_EQ(m->scanner.leds(), 2);
+}

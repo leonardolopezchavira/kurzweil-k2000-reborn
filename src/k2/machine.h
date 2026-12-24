@@ -41,6 +41,8 @@ public:
     // Runs until that many 48 kHz samples are made: output pairs A to D, left and right, 1 = full scale of one voice.
     void render(double (*out)[8], int frames);
     bool midi(const uint8_t* bytes, int count);  // for MIDI In; queued whole, or false and nothing
+    static constexpr int kMidiQueue = 1 << 19;   // its length: a dump of the whole memory fits
+    bool midiOut(uint8_t& byte);  // the next byte of MIDI Out; the oldest are lost when 4096 wait
     uint64_t clocks() const { return clock_; }
     std::string screen() const;  // 8 lines of 40 characters
     std::vector<uint8_t> ram() const;  // battery RAM: 256 KB, then the effects unit's 8 KB
@@ -77,8 +79,9 @@ private:
     uint64_t clock_ = 0, target_ = 0, nextScannerByte_ = 0, nextMidiByte_ = 0;
     uint64_t made_ = 0;  // samples since power-on
     double others_[Fx::kDelay][6];  // pairs B to D wait as long as A takes through the effects unit
-    std::array<uint8_t, 1024> midi_{};
-    uint32_t midiIn_ = 0, midiOut_ = 0;
+    std::vector<uint8_t> midi_;
+    std::array<uint8_t, 4096> sent_{};
+    uint32_t midiIn_ = 0, midiOut_ = 0, sentIn_ = 0, sentOut_ = 0;
     uint8_t scannerByte_ = 0;
     bool scannerHas_ = false;
 };

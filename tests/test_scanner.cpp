@@ -70,3 +70,39 @@ TEST(scanner_answers) {  // the OS repeats D2 00, B1 03 00, B1 03 7F every secon
     for (uint8_t b : Bytes{0xD2, 0x00, 0xB1, 0x03, 0x00, 0x03, 0x7F}) s.fromOs(b);
     CHECK(drain(s) == (Bytes{0xB1, 0x14, 0x45, 0xB1, 0x15, 0x14}));
 }
+
+TEST(scanner_controls) {  // ROM $B2E2, $D8FC
+    using k2::Control;
+    k2::Scanner s;
+    const struct { Control c; int value; Bytes sent; } cases[] = {
+        {Control::PitchWheel, 8192, {0xE0, 0x00, 0x40}}, {Control::PitchWheel, 16383, {0xE0, 0x7F, 0x7F}},
+        {Control::ModWheel, 85, {0xB0, 0x01, 0x55}},     {Control::Pressure, 80, {0xD0, 0x50}},
+        {Control::ControlPedal, 3, {0xB0, 0x04, 0x03}},  {Control::DataSlider, 127, {0xB0, 0x06, 0x7F}},
+        {Control::FootSwitch1, 127, {0xB0, 0x42, 0x7F}}, {Control::FootSwitch1, 0, {0xB0, 0x42, 0x00}},
+        {Control::FootSwitch1, 63, {0xB0, 0x42, 0x00}},  {Control::FootSwitch2, 64, {0xB0, 0x40, 0x7F}},
+        {Control::ModWheel, 500, {0xB0, 0x01, 0x7F}},    {Control::PitchWheel, -1, {0xE0, 0x00, 0x00}}};
+    drain(s);
+    CHECK_EQ(s.room(), 1024);
+    for (const auto& c : cases) {
+        s.control(c.c, c.value);
+        CHECK_EQ(s.room(), 1024 - int(c.sent.size()));
+        CHECK(drain(s) == c.sent);
+    }
+}
+
+TEST(scanner_leds_and_contrast) {
+    k2::Scanner s;
+    CHECK_EQ(s.leds(), 0);
+    CHECK_EQ(s.contrast(), 0x40);
+    for (uint8_t b : Bytes{0x91, 0x40, 0x7F, 0x41, 0x00, 0x46, 0x7F}) s.fromOs(b);
+    CHECK_EQ(s.leds(), 0x41);
+    for (uint8_t b : Bytes{0x91, 0x40, 0x00, 0x20, 0x7F, 0x48, 0x7F}) s.fromOs(b);  // the last two are no LEDs
+    CHECK_EQ(s.leds(), 0x40);
+    for (uint8_t b : Bytes{0xB1, 0x00, 0x50, 0x01, 0x22, 0x02, 0x33}) s.fromOs(b);
+    CHECK_EQ(s.contrast(), 0x50);
+    CHECK_EQ(s.effect(), 0x22);
+    CHECK_EQ(s.dry(), 0x33);
+    s.reset();
+    CHECK_EQ(s.leds(), 0);
+    CHECK_EQ(s.contrast(), 0x40);
+}

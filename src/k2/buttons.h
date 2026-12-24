@@ -12,6 +12,20 @@ enum class Button : uint8_t {
     Program = 0x40, Setup, QuickAccess, Master, Midi, Disk, Song, Effects,
 };
 
+// What the panel processor sends when a button is pressed together with its neighbour, for either of the two; -1: no pair.
+constexpr int pairCode(Button b) {
+    switch (b) {
+        case Button::Up: case Button::Down: return 0x18;
+        case Button::Left: case Button::Right: return 0x1A;
+        case Button::ChanUp: case Button::ChanDown: return 0x1C;
+        case Button::Plus: case Button::Minus: return 0x1E;
+        case Button::Soft1: case Button::Soft2: return 0x28;
+        case Button::Soft3: case Button::Soft4: return 0x29;
+        case Button::Soft5: case Button::Soft6: return 0x2A;
+        default: return -1;
+    }
+}
+
 struct ButtonName {
     const char* name;
     Button code;

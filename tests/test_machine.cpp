@@ -150,13 +150,13 @@ TEST(machine_midi_whole_messages) {
     std::string err;
     auto m = k2::Machine::create(blankRoms(), err);
     m->powerOn();
-    const uint8_t note[3] = {0x90, 60, 100};
-    for (int i = 0; i < 341; ++i) CHECK(m->midi(note, 3));
-    CHECK(!m->midi(note, 3));
-    CHECK(m->midi(note, 1));
-    CHECK(!m->midi(note, 1));
+    const std::vector<uint8_t> bytes(size_t(k2::Machine::kMidiQueue), 0xFE);
+    CHECK(m->midi(bytes.data(), k2::Machine::kMidiQueue - 1));  // a dump of the whole memory fits
+    CHECK(!m->midi(bytes.data(), 3));
+    CHECK(m->midi(bytes.data(), 1));
+    CHECK(!m->midi(bytes.data(), 1));
     m->powerOn();
-    for (int i = 0; i < 341; ++i) CHECK(m->midi(note, 3));
+    CHECK(m->midi(bytes.data(), k2::Machine::kMidiQueue));
 }
 
 TEST(machine_power_on_clears) {

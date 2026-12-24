@@ -194,7 +194,7 @@ int main(int argc, char** argv) {
                 std::fprintf(stderr, "k2emu: --midi %s: expected pairs of hex digits\n", argv[i]);
                 return 2;
             }
-            if (!m->midi(bytes.data(), int(bytes.size()))) return fail("--midi: more than 1024 bytes are waiting");
+            if (!m->midi(bytes.data(), int(bytes.size()))) return fail("--midi: too much is waiting");
         } else if (opt == "--wav") {
             if (wav.isOpen()) return fail("--wav: only one file");
             if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
