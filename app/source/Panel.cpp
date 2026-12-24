@@ -1,0 +1,361 @@
+#include "Panel.h"
+
+#include <cmath>
+
+#include "k2/buttons.h"
+
+namespace {
+
+using juce::Colour;
+using juce::Rectangle;
+
+enum Kind { Plain, Small, Bold };
+struct Label {
+    const char* text;
+    float x, y;  // the middle of the baseline
+    Kind kind;
+};
+
+constexpr PanelItem kItems[] = {
+    {"chan+", 40, 84, 38, 18}, {"chan-", 40, 120, 38, 18}, {"edit", 40, 232, 38, 18}, {"exit", 700, 232, 38, 18},
+    {"soft1", 148, 232, 38, 18}, {"soft2", 238, 232, 38, 18}, {"soft3", 328, 232, 38, 18},
+    {"soft4", 418, 232, 38, 18}, {"soft5", 508, 232, 38, 18}, {"soft6", 598, 232, 38, 18},
+    {"program", 122, 268, 38, 18}, {"setup", 190, 268, 38, 18}, {"quickaccess", 258, 268, 38, 18},
+    {"effects", 326, 268, 38, 18}, {"midi", 394, 268, 38, 18}, {"master", 462, 268, 38, 18},
+    {"song", 530, 268, 38, 18}, {"disk", 598, 268, 38, 18}, {"up", 745, 70, 38, 18}, {"left", 716, 98, 38, 18},
+    {"right", 774, 98, 38, 18}, {"down", 745, 126, 38, 18}, {"minus", 858, 180, 38, 18}, {"plus", 914, 180, 38, 18},
+    {"1", 1010, 56, 38, 18}, {"2", 1068, 56, 38, 18}, {"3", 1126, 56, 38, 18}, {"4", 1010, 96, 38, 18},
+    {"5", 1068, 96, 38, 18}, {"6", 1126, 96, 38, 18}, {"7", 1010, 136, 38, 18}, {"8", 1068, 136, 38, 18},
+    {"9", 1126, 136, 38, 18}, {"plusminus", 1010, 176, 38, 18}, {"0", 1068, 176, 38, 18},
+    {"clear", 1126, 176, 38, 18}, {"cancel", 1010, 222, 56, 20}, {"enter", 1108, 222, 56, 20},
+    {"settings", 1090, 276, 74, 18}, {"volume", 24, 330, 32, 20}, {"dataSlider", 78, 490, 32, 20},
+    {"pitchWheel", 137, 406, 24, 28}, {"modWheel", 185, 476, 24, 28}, {"controlPedal", 232, 490, 32, 20},
+    {"footSwitch1", 282, 362, 44, 22}, {"footSwitch2", 282, 420, 44, 22},
+};
+
+constexpr Label kLabels[] = {
+    {"Chan/Bank", 59, 76, Plain}, {"Edit", 59, 226, Plain}, {"Exit", 719, 226, Plain}, {"Program", 141, 299, Plain},
+    {"Setup", 209, 299, Plain}, {"Q Access", 277, 299, Plain}, {"Effects", 345, 299, Plain},
+    {"MIDI", 413, 299, Plain}, {"Master", 481, 299, Plain}, {"Song", 549, 299, Plain}, {"Disk", 617, 299, Plain},
+    {"\xe2\x88\x92", 877, 193, Bold}, {"+", 933, 193, Bold}, {"1", 1029, 69, Bold}, {"ABC", 1029, 86, Small},
+    {"2", 1087, 69, Bold}, {"DEF", 1087, 86, Small}, {"3", 1145, 69, Bold}, {"GHI", 1145, 86, Small},
+    {"4", 1029, 109, Bold}, {"JKL", 1029, 126, Small}, {"5", 1087, 109, Bold}, {"MNO", 1087, 126, Small},
+    {"6", 1145, 109, Bold}, {"PQR", 1145, 126, Small}, {"7", 1029, 149, Bold}, {"STU", 1029, 166, Small},
+    {"8", 1087, 149, Bold}, {"VWX", 1087, 166, Small}, {"9", 1145, 149, Bold}, {"YZ", 1145, 166, Small},
+    {"+/\xe2\x88\x92", 1029, 189, Bold}, {"UPPER/lower", 1029, 206, Small}, {"0", 1087, 189, Bold},
+    {"0-9", 1087, 206, Small}, {"CLR", 1145, 189, Bold}, {"Space", 1145, 206, Small}, {"Cancel", 1038, 256, Plain},
+    {"Enter", 1136, 256, Plain}, {"Settings", 1127, 289, Bold}, {"Volume", 40, 532, Plain},
+    {"Data", 94, 532, Plain}, {"Pitch", 149, 532, Plain}, {"Mod", 197, 532, Plain}, {"Pedal", 248, 532, Plain},
+    {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Plain}, {"Pedals", 304, 532, Plain},
+};
+
+constexpr float kSliderTop = 330, kSliderEnd = 510, kTravelTop = 336, kTravelEnd = 504;  // of the sliders, and the wheels
+const Colour kPaper(0xffb9cfe8), kInk(0xff14233f);
+
+const k2::ButtonName* button(const char* id) {
+    for (const auto& b : k2::kButtons)
+        if (!std::strcmp(b.name, id)) return &b;
+    return nullptr;
+}
+
+const PanelItem* itemAt(juce::Point<float> p) {
+    for (const auto& i : kItems)
+        if (i.area().expanded(3).contains(p)) return &i;
+    return nullptr;
+}
+
+bool is(const PanelItem& i, const char* id) { return !std::strcmp(i.id, id); }
+bool isWheel(const PanelItem& i) { return is(i, "pitchWheel") || is(i, "modWheel"); }
+bool isSwitch(const PanelItem& i) { return is(i, "footSwitch1") || is(i, "footSwitch2"); }
+bool isSlider(const PanelItem& i) { return is(i, "volume") || is(i, "dataSlider") || is(i, "controlPedal"); }
+
+// The whole column that a slider or wheel moves in.
+Rectangle<float> column(const PanelItem& i) {
+    return isWheel(i) ? Rectangle<float>(i.x, kTravelTop, i.w, kTravelEnd - kTravelTop) : Rectangle<float>(i.x, kSliderTop, i.w, kSliderEnd - kSliderTop);
+}
+
+// Keys 36 to 96. White ones first in width, black ones on their edges.
+bool isBlack(int key) { return 0x54A >> key % 12 & 1; }
+Rectangle<float> keyArea(int key) {
+    const auto all = Panel::keys();
+    const float width = all.getWidth() / 36;
+    int white = 0;
+    for (int k = 36; k < key; ++k) white += !isBlack(k);
+    const float x = all.getX() + float(white) * width;
+    return isBlack(key) ? Rectangle<float>(x - .3f * width, all.getY(), .6f * width, 118) : Rectangle<float>(x, all.getY(), width, all.getHeight());
+}
+
+int keyAt(juce::Point<float> p) {
+    for (bool black : {true, false})
+        for (int k = 36; k <= 96; ++k)
+            if (isBlack(k) == black && keyArea(k).contains(p)) return k;
+    return -1;
+}
+
+juce::Font font(float size, bool bold = false) {
+    return juce::Font(juce::FontOptions("Arial", 10, bold ? juce::Font::bold : juce::Font::plain).withPointHeight(size));
+}
+
+}  // namespace
+
+const std::vector<PanelItem>& Panel::items() {
+    static const std::vector<PanelItem> all(std::begin(kItems), std::end(kItems));
+    return all;
+}
+
+Panel::Panel(K2Processor& p) : AudioProcessorEditor(p), processor_(p), settings_(p) {
+    post = [this](const k2::app::PanelEvent& e) { processor_.withEngine([&](k2::app::Engine& engine) { engine.post(e); }); };
+    setOpaque(true);
+    addChildComponent(settings_);
+    setResizable(true, true);
+    setResizeLimits(int(kWidth * .6f), int(kHeight * .6f), int(kWidth * 2), int(kHeight * 2));
+    getConstrainer()->setFixedAspectRatio(double(kWidth) / double(kHeight));
+    const int width = juce::jlimit(int(kWidth * .6f), int(kWidth * 2), p.settings().getIntValue("panelWidth", int(kWidth)));
+    setSize(width, juce::roundToInt(float(width) * kHeight / kWidth));
+    startTimerHz(30);
+    timerCallback();
+}
+
+Panel::~Panel() {
+    release();
+    auto& s = processor_.settings();
+    if (s.getIntValue("panelWidth", int(kWidth)) != getWidth()) {
+        s.reload();
+        s.setValue("panelWidth", getWidth());
+    }
+}
+
+void Panel::redraw(Rectangle<float> r) { repaint((r * (float(getWidth()) / kWidth)).getSmallestIntegerContainer().expanded(2)); }
+
+void Panel::timerCallback() {
+    k2::app::Picture p;
+    bool fresh = false;
+    const bool on = processor_.withEngine([&](k2::app::Engine& e) { fresh = e.picture(p, !image_.isValid()); });
+    if (fresh) {
+        if (p.leds != picture_.leds) redraw({122, 268, 540, 20});
+        picture_ = p;
+        const Colour ink = kPaper.interpolatedWith(kInk, juce::jlimit(.1f, 1.f, float(p.contrast) / 64));
+        constexpr int n = 6;  // each pixel of the K2000 is n x n here, so that scaling leaves it sharp
+        image_ = juce::Image(juce::Image::RGB, 240 * n, 64 * n, false);
+        juce::Image::BitmapData bits(image_, juce::Image::BitmapData::writeOnly);
+        for (int y = 0; y < 64 * n; ++y)
+            for (int x = 0; x < 240 * n; ++x) {
+                const int column = x / n;
+                bits.setPixelColour(x, y, p.pixels[size_t(y / n * 30 + column / 8)] >> (7 - column % 8) & 1 ? ink : kPaper);
+            }
+        redraw(display());
+    }
+    const auto message = processor_.message();
+    if (on != on_ || message != message_) {
+        on_ = on;
+        message_ = message;
+        repaint();
+    }
+    const auto& parameters = processor_.getParameters();
+    for (int i = 0; i < parameters.size(); ++i)
+        if (const float v = parameters[i]->getValue(); v != shown_[size_t(i)]) {
+            shown_[size_t(i)] = v;
+            redraw({20, 325, 320, 190});
+        }
+}
+
+Rectangle<float> Panel::handle(const PanelItem& i) const {
+    if (!isWheel(i) && !isSlider(i)) return i.area();
+    const auto c = column(i);
+    return i.area().withY(c.getY() + (1 - parameter(i.id)->getValue()) * (c.getHeight() - i.h));
+}
+
+void Panel::paint(juce::Graphics& g) {
+    g.addTransform(juce::AffineTransform::scale(float(getWidth()) / kWidth));
+    g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+    const Colour edge(0xff0b0c0e), text(0xffd9dce1);
+    g.fillAll(Colour(0xff1b1d21));
+    g.setColour(Colour(0xff26292e));
+    g.fillRoundedRectangle(8, 8, 1184, 300, 6);
+    g.setColour(juce::Colours::white);
+    g.setFont(font(20, true));
+    g.drawSingleLineText("K2000 Reborn", 28, 36);
+
+    g.setColour(Colour(0xff08090a));
+    g.fillRoundedRectangle(110, 50, 564, 168, 4);
+    if (on_ && image_.isValid()) {
+        g.drawImage(image_, display());
+    } else {
+        g.setColour(kPaper);
+        g.fillRect(display());
+        g.setColour(kInk);
+        g.setFont(font(15));
+        g.drawFittedText(message_, display().reduced(16).toNearestInt(), juce::Justification::centred, 5);
+    }
+    if (on_ && message_.isNotEmpty()) {
+        g.setColour(Colour(0xffffc060));
+        g.setFont(font(12));
+        g.drawFittedText(message_, 240, 14, 930, 32, juce::Justification::centredLeft, 2);
+    }
+
+    for (const auto& i : kItems) {
+        const auto* b = button(i.id);
+        if (isSlider(i) || isWheel(i)) {
+            const auto c = column(i);
+            g.setColour(Colour(0xff0c0d0f));
+            if (isWheel(i)) g.fillRoundedRectangle(c.expanded(3, 0), 8);
+            else g.fillRoundedRectangle(c.withSizeKeepingCentre(6, c.getHeight()), 3);
+            const auto h = handle(i);
+            g.setColour(isWheel(i) ? Colour(0xff6d737d) : Colour(0xff8b919b));
+            g.fillRoundedRectangle(h, 4);
+            g.setColour(edge);
+            g.fillRect(h.withSizeKeepingCentre(h.getWidth() - 6, 1.5f));
+            continue;
+        }
+        const bool down = b ? std::find(pressed_.begin(), pressed_.end(), int(b->code)) != pressed_.end() : isSwitch(i) && parameter(i.id)->getValue() > .5f;
+        g.setColour(down ? Colour(0xff8b929e) : Colour(0xff4b4f57));
+        g.fillRoundedRectangle(i.area(), 3);
+        g.setColour(edge);
+        g.drawRoundedRectangle(i.area(), 3, 1);
+        if (b && int(b->code) >> 3 == 8) {
+            g.setColour(on_ && picture_.leds >> (int(b->code) & 7) & 1 ? Colour(0xffff4030) : Colour(0xff4a1712));
+            g.fillEllipse(i.x + 45, i.y + 5, 8, 8);
+        }
+        const auto c = i.area().getCentre();
+        const int turn = is(i, "up") || is(i, "chan+") ? 0 : is(i, "right") ? 1 : is(i, "down") || is(i, "chan-") ? 2 : is(i, "left") ? 3 : -1;
+        if (turn < 0) continue;
+        juce::Path arrow;
+        arrow.addTriangle(0, -4, 5, 4, -5, 4);
+        g.setColour(juce::Colours::white);
+        g.fillPath(arrow, juce::AffineTransform::rotation(float(turn) * juce::MathConstants<float>::halfPi).translated(c));
+    }
+    for (const auto& l : kLabels) {
+        g.setColour(l.kind == Bold ? juce::Colours::white : l.kind == Small ? Colour(0xff9aa0aa) : text);
+        g.setFont(font(l.kind == Bold ? 12.f : l.kind == Small ? 9.f : 11.f, l.kind == Bold));
+        g.drawSingleLineText(juce::CharPointer_UTF8(l.text), juce::roundToInt(l.x), juce::roundToInt(l.y), juce::Justification::horizontallyCentred);
+    }
+
+    g.setColour(Colour(0xff3a3e45));
+    g.fillEllipse(wheel());
+    g.setColour(edge);
+    g.drawEllipse(wheel(), 2);
+    g.setColour(Colour(0xff23262b));
+    g.fillEllipse(Rectangle<float>(26, 26).withCentre(wheel().getCentre().getPointOnCircumference(30, dial_)));
+
+    for (bool black : {false, true})
+        for (int k = 36; k <= 96; ++k) {
+            if (isBlack(k) != black) continue;
+            const auto r = keyArea(k);
+            g.setColour(k == key_ ? Colour(0xff7fa8d8) : black ? Colour(0xff15161a) : Colour(0xfff3f1ea));
+            g.fillRect(r);
+            if (!black) {
+                g.setColour(Colour(0xff333333));
+                g.drawRect(r, 1);
+            }
+        }
+}
+
+void Panel::resized() {
+    settings_.setBounds(0, 0, int(kWidth), int(kHeight));
+    settings_.setTransform(juce::AffineTransform::scale(float(getWidth()) / kWidth));
+}
+
+void Panel::playKey(juce::Point<float> p) {
+    const int key = keyAt(p);
+    if (key == key_) return;
+    if (key_ >= 0) post({k2::app::PanelEvent::Key, uint8_t(key_), 0});
+    key_ = key;
+    if (key >= 0) {
+        const auto r = keyArea(key);
+        post({k2::app::PanelEvent::Key, uint8_t(key), int16_t(juce::jlimit(1, 127, 1 + int(127 * (p.y - r.getY()) / r.getHeight())))});
+    }
+    redraw(keys());
+}
+
+void Panel::release() {
+    if (code_ >= 0) post({k2::app::PanelEvent::Button, uint8_t(code_), 0});
+    if (key_ >= 0) post({k2::app::PanelEvent::Key, uint8_t(key_), 0});
+    if (held_) {
+        const auto id = held_->paramID;
+        if (id == "pitchWheel") held_->setValueNotifyingHost(.5f);
+        if (id.startsWith("footSwitch")) held_->setValueNotifyingHost(0);
+        held_->endChangeGesture();
+    }
+    code_ = key_ = -1;
+    held_ = nullptr;
+    turning_ = false;
+    pressed_.clear();
+    repaint();
+}
+
+void Panel::mouseDown(const juce::MouseEvent& e) {
+    release();  // of a second mouse button
+    const auto p = at(e);
+    const bool right = e.mods.isPopupMenu();
+    if (wheel().contains(p) && !right) {
+        turning_ = true;
+        angle_ = wheel().getCentre().getAngleToPoint(p);
+        turned_ = 0;
+        return;
+    }
+    if (keys().contains(p) && !right) return playKey(p);
+    const PanelItem* hit = itemAt(p);
+    for (const auto& i : kItems)
+        if ((isSlider(i) || isWheel(i)) && column(i).contains(p)) hit = &i;
+    if (!hit) return;
+    if (is(*hit, "settings")) {
+        settings_.open();
+    } else if (const auto* b = button(hit->id)) {
+        const int pair = k2::pairCode(b->code);
+        if (right && pair < 0) return;
+        code_ = right ? pair : int(b->code);
+        for (const auto& other : k2::kButtons)
+            if (other.code == b->code || (right && k2::pairCode(other.code) == pair)) pressed_.push_back(int(other.code));
+        post({k2::app::PanelEvent::Button, uint8_t(code_), 1});
+        redraw({0, 50, kWidth, 250});
+    } else if (auto* parameterHit = parameter(hit->id)) {
+        parameterHit->beginChangeGesture();
+        if (isSwitch(*hit) && right) {  // stays as it is
+            parameterHit->setValueNotifyingHost(parameterHit->getValue() > .5f ? 0.f : 1.f);
+            parameterHit->endChangeGesture();
+            return;
+        }
+        held_ = parameterHit;
+        if (isSwitch(*hit)) held_->setValueNotifyingHost(1);
+        from_ = held_->getValue();
+        fromY_ = p.y;
+    }
+}
+
+void Panel::mouseDrag(const juce::MouseEvent& e) {
+    const auto p = at(e);
+    if (key_ >= 0) return playKey({p.x, juce::jlimit(keys().getY(), keys().getBottom() - 1, p.y)});
+    if (turning_) {
+        const float angle = wheel().getCentre().getAngleToPoint(p), pi = juce::MathConstants<float>::pi;
+        const float moved = std::remainder(angle - angle_, 2 * pi);
+        angle_ = angle;
+        turned_ += moved;
+        dial_ += moved;
+        constexpr float click = juce::MathConstants<float>::twoPi / 36;  // the real wheel has 36 in a turn
+        const int clicks = int(turned_ / click + (turned_ > 0 ? .01f : -.01f));
+        turned_ -= float(clicks) * click;
+        if (clicks) post({k2::app::PanelEvent::Wheel, 0, int16_t(clicks)});
+        return redraw(wheel());
+    }
+    if (!held_ || held_->paramID.startsWith("footSwitch")) return;
+    for (const auto& i : kItems)
+        if (held_->paramID == i.id) held_->setValueNotifyingHost(juce::jlimit(0.f, 1.f, from_ + (fromY_ - p.y) / (column(i).getHeight() - i.h)));
+}
+
+void Panel::mouseUp(const juce::MouseEvent&) { release(); }
+
+// Over the wheel or the display: one click a notch. A touchpad's small steps are added up.
+void Panel::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+    const auto p = at(e);
+    if (!wheel().contains(p) && !display().contains(p)) return;
+    int clicks = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+    if (w.isSmooth) {
+        turned_ += w.deltaY * 10;
+        clicks = int(turned_);
+        turned_ -= float(clicks);
+    }
+    if (!clicks) return;
+    post({k2::app::PanelEvent::Wheel, 0, int16_t(clicks)});
+    dial_ += float(clicks) * juce::MathConstants<float>::twoPi / 36;
+    redraw(wheel());
+}

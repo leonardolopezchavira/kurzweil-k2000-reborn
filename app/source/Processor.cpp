@@ -1,5 +1,6 @@
 #include "Processor.h"
 
+#include "Panel.h"
 #include "app/rom_id.h"
 
 namespace {
@@ -288,8 +289,8 @@ void K2Processor::processBlockBypassed(juce::AudioBuffer<float>& audio, juce::Mi
     audio.clear();
 }
 
-juce::AudioProcessorEditor* K2Processor::createEditor() { return nullptr; }
-bool K2Processor::hasEditor() const { return false; }
+juce::AudioProcessorEditor* K2Processor::createEditor() { return new Panel(*this); }
+bool K2Processor::hasEditor() const { return true; }
 
 void K2Processor::getStateInformation(juce::MemoryBlock& to) {
     juce::XmlElement xml("K2000Reborn");

@@ -341,9 +341,10 @@ TEST(engine_picture) {
     auto e = started();
     if (!e) return;
     k2::app::Picture p;
+    CHECK(e->picture(p));  // before any sound
     CHECK(!e->picture(p));
-    play(*e, 1);
-    CHECK(e->picture(p) && p.leds == 1 && p.contrast == e->machine().scanner.contrast());
+    p = {};
+    CHECK(e->picture(p, true) && p.leds == 1 && p.contrast == e->machine().scanner.contrast());
     for (int i = 0; i < 50; ++i) {  // nobody reads for 10 s
         e->post({k2::app::PanelEvent::Wheel, 0, 1});
         play(*e, 9600);

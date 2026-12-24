@@ -1,0 +1,20 @@
+#pragma once
+// The settings page, over the panel: the ROM folder, the machine's memory, licence.
+#include <juce_gui_basics/juce_gui_basics.h>
+
+class K2Processor;
+
+class SettingsPage : public juce::Component {
+public:
+    explicit SettingsPage(K2Processor&);
+    void open();
+    void paint(juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void chooseFolder();
+    K2Processor& processor_;
+    juce::TextButton folder_{"Choose the ROM folder..."}, restart_{"Restart machine"}, erase_{"Erase memory..."}, close_{"Close"};
+    std::unique_ptr<juce::FileChooser> chooser_;
+    juce::String error_;
+};

@@ -21,8 +21,8 @@ juce_add_plugin(K2000Reborn
   NEEDS_MIDI_OUTPUT TRUE
   ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.png")
 
-set(K2_APP_SOURCES source/Processor.cpp)
-set(K2_APP_DEFS JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+set(K2_APP_SOURCES source/Processor.cpp source/Panel.cpp source/Settings.cpp)
+set(K2_APP_DEFS K2_VERSION="0.4.0" JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_sources(K2000Reborn PRIVATE ${K2_APP_SOURCES})
 target_compile_definitions(K2000Reborn PUBLIC ${K2_APP_DEFS})
 target_link_libraries(K2000Reborn PRIVATE k2_app juce::juce_audio_utils
@@ -40,7 +40,7 @@ juce_add_console_app(k2_app_tests PRODUCT_NAME "k2_app_tests" VERSION 0.4.0)
 target_sources(k2_app_tests PRIVATE tests/app_tests.cpp ${K2_APP_SOURCES})
 target_include_directories(k2_app_tests PRIVATE source ../tests)
 target_compile_definitions(k2_app_tests PRIVATE ${K2_APP_DEFS} JUCE_PLUGINHOST_VST3=1 JucePlugin_Name="K2000 Reborn"
-  K2_ROM_DIR="${K2_ROM_DIR}" _CRT_SECURE_NO_WARNINGS
+  K2_ROM_DIR="${K2_ROM_DIR}" K2_DOCS_DIR="${CMAKE_SOURCE_DIR}/docs" _CRT_SECURE_NO_WARNINGS
   K2_VST3_PATH="$<GENEX_EVAL:$<TARGET_PROPERTY:K2000Reborn_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
 add_dependencies(k2_app_tests K2000Reborn_VST3)
 target_link_libraries(k2_app_tests PRIVATE k2_app juce::juce_audio_utils

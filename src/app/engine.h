@@ -41,7 +41,7 @@ public:
     // Any one thread:
     bool post(const PanelEvent& e) { return events_.push(e); }  // false when 256 wait
     void set(Control c, int value) { want_[size_t(c)].store(value, std::memory_order_relaxed); }  // the last one counts
-    bool picture(Picture& p);  // the newest; false when there is none since the last call
+    bool picture(Picture& p, bool any = false);  // the newest; false when it is the one of the last call, unless any will do
 
     // Audio thread:
     bool midi(const uint8_t* data, int size) { return machine_->midi(data, size); }  // enters before the next frame rendered
@@ -59,6 +59,7 @@ private:
     static constexpr int kRamp = 480;
     explicit Engine(std::unique_ptr<Machine> m);
     void tick();  // every kTick machine frames: panel events, controls, pictures
+    void show();  // a new picture, when it has changed
 
     std::unique_ptr<Machine> machine_;
     std::unique_ptr<Resampler> resampler_;

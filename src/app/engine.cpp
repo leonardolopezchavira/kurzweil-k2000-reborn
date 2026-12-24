@@ -55,6 +55,7 @@ std::unique_ptr<Engine> Engine::create(const Roms& roms, const std::vector<uint8
 Engine::Engine(std::unique_ptr<Machine> m) : machine_(std::move(m)) {
     for (int i = 0; i < kControls; ++i) want_[size_t(i)] = told_[size_t(i)] = i == int(Control::PitchWheel) ? 8192 : 0;
     prepare(rate_);
+    show();
 }
 
 void Engine::prepare(double rate) {
@@ -64,9 +65,10 @@ void Engine::prepare(double rate) {
 
 int Engine::latency(double rate) { return int(std::lround((Resampler::half(rate) + Fx::kDelay) * rate / 48000)); }
 
-bool Engine::picture(Picture& p) {
-    if (!(ready_.load(std::memory_order_relaxed) & 4)) return false;
-    reading_ = ready_.exchange(reading_, std::memory_order_acq_rel) & 3;
+bool Engine::picture(Picture& p, bool any) {
+    const bool fresh = ready_.load(std::memory_order_relaxed) & 4;
+    if (!fresh && !any) return false;
+    if (fresh) reading_ = ready_.exchange(reading_, std::memory_order_acq_rel) & 3;
     p = pictures_[size_t(reading_)];
     return true;
 }
@@ -95,15 +97,17 @@ void Engine::tick() {
             told_[i] = v;
             panel.control(Control(i), v);
         }
-    if (n % 10 == 0) {
-        Picture& p = pictures_[size_t(writing_)];
-        machine_->lcd.picture(p.pixels.data());
-        p.leds = panel.leds();
-        p.contrast = panel.contrast();
-        if (p == shown_) return;
-        shown_ = p;
-        writing_ = ready_.exchange(writing_ | 4, std::memory_order_acq_rel) & 3;
-    }
+    if (n % 10 == 0) show();
+}
+
+void Engine::show() {
+    Picture& p = pictures_[size_t(writing_)];
+    machine_->lcd.picture(p.pixels.data());
+    p.leds = machine_->scanner.leds();
+    p.contrast = machine_->scanner.contrast();
+    if (p == shown_) return;
+    shown_ = p;
+    writing_ = ready_.exchange(writing_ | 4, std::memory_order_acq_rel) & 3;
 }
 
 void Engine::render(float* const out[10], int frames) {

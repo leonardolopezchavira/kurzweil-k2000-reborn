@@ -3,6 +3,7 @@
 #include <functional>
 #include <thread>
 
+#include "Panel.h"
 #include "Processor.h"
 #include "check.h"
 #include "k2_firmware.h"
@@ -408,6 +409,266 @@ TEST(app_vst3_loads) {
     play(*b, 100);
     const auto x = play(*b, 40, {{0, note(true)}});
     CHECK(loudest(x) > .003f);
+}
+
+namespace {
+
+using k2::app::PanelEvent;
+
+// The panel with a mouse, in the drawing's coordinates, whatever the size.
+struct Mouse {
+    explicit Mouse(Panel& p) : panel(p) {
+        p.post = [this](const PanelEvent& e) { sent.push_back({int(e.kind), int(e.code), int(e.value)}); };
+    }
+    juce::MouseEvent event(juce::Point<float> p, bool right) {
+        const auto now = juce::Time::getCurrentTime();
+        return {juce::Desktop::getInstance().getMainMouseSource(), p * (float(panel.getWidth()) / Panel::kWidth),
+                right ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, &panel, &panel, now, p, now, 1, false};
+    }
+    void down(juce::Point<float> p, bool right = false) { panel.mouseDown(event(last = p, right)); }
+    void drag(juce::Point<float> p) { panel.mouseDrag(event(last = p, false)); }
+    void up() { panel.mouseUp(event(last, false)); }
+    std::vector<std::array<int, 3>> take() { return std::exchange(sent, {}); }
+    Panel& panel;
+    juce::Point<float> last;
+    std::vector<std::array<int, 3>> sent;
+};
+using Sent = std::vector<std::array<int, 3>>;
+
+juce::Point<float> middle(const char* id) {
+    for (const auto& i : Panel::items())
+        if (std::string(i.id) == id) return i.area().getCentre();
+    CHECK(false);
+    return {};
+}
+
+juce::Image painted(Panel& p) { return p.createComponentSnapshot(p.getLocalBounds(), false, 1); }
+
+float brightness(const juce::Image& image, juce::Rectangle<int> r) {
+    double sum = 0;
+    for (int y = r.getY(); y < r.getBottom(); ++y)
+        for (int x = r.getX(); x < r.getRight(); ++x) sum += double(image.getPixelAt(x, y).getBrightness());
+    return float(sum / (r.getWidth() * r.getHeight()));
+}
+
+}  // namespace
+
+TEST(app_panel_buttons) {
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    const auto drawing = juce::parseXML(juce::File(K2_DOCS_DIR).getChildFile("2026-12-24-panel.svg"));
+    for (float scale : {.6f, 1.f, 1.7f}) {
+        panel.setSize(int(1200 * scale), int(560 * scale));
+        Mouse m(panel);
+        for (const auto& b : k2::kButtons) {
+            m.down(middle(b.name));
+            CHECK(m.take() == (Sent{{0, int(b.code), 1}}));
+            m.up();
+            CHECK(m.take() == (Sent{{0, int(b.code), 0}}));
+        }
+    }
+    int found = 0;
+    for (const auto* e : drawing->getChildIterator())
+        for (const auto& i : Panel::items())
+            if (e->getStringAttribute("id") == i.id) {
+                ++found;
+                CHECK(i.area() == juce::Rectangle<float>(float(e->getDoubleAttribute("x")), float(e->getDoubleAttribute("y")), float(e->getDoubleAttribute("width")), float(e->getDoubleAttribute("height"))));
+            }
+    CHECK_EQ(found, int(Panel::items().size()));
+    for (const auto& a : Panel::items())
+        for (const auto& b : Panel::items()) CHECK(&a == &b || !a.area().intersects(b.area()));
+}
+
+TEST(app_panel_pairs) {
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    Mouse m(panel);
+    const auto look = [&](const char* id) {
+        const auto r = juce::Rectangle<int>(8, 8).withCentre(middle(id).toInt()).translated(-12, 0);
+        return brightness(painted(panel), r);
+    };
+    const float rest = look("soft2");
+    for (const char* id : {"soft1", "soft2"}) {
+        m.down(middle(id), true);
+        CHECK(look("soft1") > rest + .1f && look("soft2") > rest + .1f && look("soft3") < rest + .1f);
+        m.up();
+        CHECK(m.take() == (Sent{{0, 0x28, 1}, {0, 0x28, 0}}));
+        CHECK(look("soft1") < rest + .1f);
+    }
+    m.down(middle("enter"), true);
+    m.up();
+    CHECK(m.take().empty());
+}
+
+TEST(app_panel_controls) {
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    Mouse m(panel);
+    struct Gestures : juce::AudioProcessorListener {
+        void audioProcessorParameterChanged(juce::AudioProcessor*, int, float) override {}
+        void audioProcessorChanged(juce::AudioProcessor*, const ChangeDetails&) override {}
+        void audioProcessorParameterChangeGestureBegin(juce::AudioProcessor*, int) override { ++begun; }
+        void audioProcessorParameterChangeGestureEnd(juce::AudioProcessor*, int) override { ++ended; }
+        int begun = 0, ended = 0;
+    } gestures;
+    p.addListener(&gestures);
+    const struct { const char* id; float by, value; } drags[] = {
+        {"volume", 80, .5f}, {"dataSlider", -40, .25f}, {"modWheel", -70, .5f}, {"controlPedal", -500, 1}, {"modWheel", 500, 0}};
+    int n = 0;
+    for (const auto& d : drags) {
+        m.down(middle(d.id));
+        m.drag(middle(d.id) + juce::Point<float>(5, d.by));
+        CHECK(std::abs(get(p, d.id) - d.value) < .001f);
+        CHECK(gestures.begun == ++n && gestures.ended == n - 1);
+        m.up();
+        CHECK(std::abs(get(p, d.id) - d.value) < .001f && gestures.ended == n);
+        set(p, d.id, std::string(d.id) == "volume" ? 1.f : 0.f);
+    }
+    m.down(middle("pitchWheel"));
+    m.drag(middle("pitchWheel") + juce::Point<float>(0, -70));
+    CHECK(get(p, "pitchWheel") == 1);
+    m.up();
+    CHECK(get(p, "pitchWheel") == .5f);
+    m.down(middle("footSwitch1"));
+    CHECK(get(p, "footSwitch1") == 1);
+    m.up();
+    CHECK(get(p, "footSwitch1") == 0);
+    m.down(middle("footSwitch2"), true);  // held
+    m.up();
+    CHECK(get(p, "footSwitch2") == 1);
+    m.down(middle("footSwitch2"));
+    m.up();
+    CHECK(get(p, "footSwitch2") == 0 && gestures.begun == gestures.ended && m.take().empty());
+
+    const auto centre = Panel::wheel().getCentre();
+    juce::MouseWheelDetails notch{0, .47f, false, false, false};
+    panel.mouseWheelMove(m.event(centre, false), notch);
+    notch.deltaY = -.47f;
+    panel.mouseWheelMove(m.event(Panel::display().getCentre(), false), notch);
+    panel.mouseWheelMove(m.event(middle("enter"), false), notch);
+    CHECK(m.take() == (Sent{{1, 0, 1}, {1, 0, -1}}));
+    int clicks = 0;
+    m.down(centre.getPointOnCircumference(30, 3));  // over the point where angles jump
+    for (int i = 1; i <= 36; ++i) {
+        m.drag(centre.getPointOnCircumference(30, 3 + float(i) * juce::MathConstants<float>::pi / 18));
+        for (const auto& s : m.take()) clicks += s[2];
+        CHECK(std::abs(clicks - i) <= 1);
+    }
+    CHECK_EQ(clicks, 36);
+    m.drag(centre.getPointOnCircumference(30, 3 - juce::MathConstants<float>::pi / 18));
+    CHECK(m.take() == (Sent{{1, 0, -1}}));
+    m.up();
+    p.removeListener(&gestures);
+}
+
+TEST(app_panel_keys) {
+    Folder f(false);
+    K2Processor p(false);
+    const auto keys = Panel::keys();
+    Sent end;
+    {
+        Panel panel(p);
+        Mouse m(panel);
+        m.down({keys.getX() + 2, keys.getBottom() - 1});
+        m.up();
+        CHECK(m.take() == (Sent{{2, 36, 127}, {2, 36, 0}}));
+        m.down({keys.getRight() - 2, keys.getY() + 1});
+        m.up();
+        CHECK(m.take() == (Sent{{2, 96, 1}, {2, 96, 0}}));
+        m.down({keys.getX() + 23, keys.getY() + 59});  // the first black key
+        m.drag({keys.getX() + 35, keys.getY() + 150});
+        m.drag({keys.getX() + 36, keys.getY() + 160});
+        const auto sent = m.take();
+        CHECK(sent.size() == 3 && sent[0][1] == 37 && std::abs(sent[0][2] - 64) < 2 && sent[1] == (std::array<int, 3>{2, 37, 0}) && sent[2][1] == 38);
+        panel.post = [&](const PanelEvent& e) { end.push_back({int(e.kind), int(e.code), int(e.value)}); };
+    }
+    CHECK(end == (Sent{{2, 38, 0}}));  // the panel closed with a key down
+}
+
+TEST(app_panel_screen) {
+    if (noRoms()) return;
+    Folder f;
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    Panel panel(p);  // before any sound was asked for
+    panel.setSize(2400, 1120);
+    auto image = painted(panel);
+    const auto paper = juce::Colour(0xffb9cfe8).getBrightness();
+    int wrong = 0, lit = 0;
+    p.withEngine([&](k2::app::Engine& e) {
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 240; ++x) {
+                const auto c = image.getPixelAt(int(2 * (122 + (float(x) + .5f) * 2.25f)), int(2 * (62 + (float(y) + .5f) * 2.25f)));
+                const bool dark = c.getBrightness() < paper / 2;
+                wrong += dark != e.machine().lcd.pixel(x, y);
+                lit += dark;
+            }
+    });
+    CHECK(wrong == 0 && lit > 500);
+    const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile("build-app/panels");
+    dir.createDirectory();
+    for (int percent : {60, 100, 150, 200}) {
+        panel.setSize(12 * percent, 28 * percent / 5);
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream(painted(panel), png);
+        dir.getChildFile("panel-" + juce::String(percent) + ".png").replaceWithData(png.getData(), png.getDataSize());
+    }
+    float level[2];
+    for (int i : {0, 1}) {
+        p.withEngine([&](k2::app::Engine& e) { for (int b : {0xB1, 0x00, i ? 0x60 : 0x20}) e.machine().scanner.fromOs(uint8_t(b)); });
+        play(p, 10);
+        panel.timerCallback();
+        level[i] = brightness(painted(panel), (Panel::display() * 2).toNearestInt());
+    }
+    CHECK(level[0] > level[1] + .01f);
+    panel.settingsPage().open();
+    juce::MemoryOutputStream png;
+    juce::PNGImageFormat().writeImageToStream(painted(panel), png);
+    dir.getChildFile("settings.png").replaceWithData(png.getData(), png.getDataSize());
+}
+
+TEST(app_panel_works_the_machine) {  // through the queue, down to the OS
+    if (noRoms()) return;
+    Folder f;
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    Panel panel(p);
+    Mouse events(panel);
+    panel.post = [&](const PanelEvent& e) { p.withEngine([&](k2::app::Engine& engine) { CHECK(engine.post(e)); }); };
+    events.down(middle("setup"));
+    events.up();
+    play(p, 40);
+    CHECK(screen(p).find("SetupMode") != std::string::npos);
+    const auto led = [&](const char* id) { return painted(panel).getPixelAt(int(middle(id).x) + 30, int(middle(id).y)).getRed(); };
+    panel.timerCallback();
+    CHECK(led("setup") > 200 && led("program") < 100);
+}
+
+TEST(app_panel_messages) {
+    Folder f(false);
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    Panel panel(p);
+    const auto image = painted(panel);
+    bool text = false;
+    for (int x = 130; x < 650 && !text; ++x) text = image.getPixelAt(x, 134).getBrightness() < .5f;
+    CHECK(text && p.message().contains("ROM"));
+    Mouse m(panel);
+    CHECK(!panel.settingsPage().isVisible());
+    m.down(middle("settings"));
+    m.up();
+    CHECK(panel.settingsPage().isVisible());
+}
+
+TEST(app_panel_remembers_its_size) {
+    Folder f(false);
+    K2Processor p(false);
+    { Panel(p).setSize(900, 420); }
+    Panel again(p);
+    CHECK(again.getWidth() == 900 && again.getHeight() == 420);
 }
 
 int main(int argc, char** argv) {
