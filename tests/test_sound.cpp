@@ -262,3 +262,48 @@ TEST(snd_power_cycle_effect) {
     choose(*m, 98);
     CHECK_EQ(loadedEffect(*m), effect);
 }
+
+TEST(snd_finished_voices_sleep) {
+    auto a = running(), b = running();
+    if (!a) return;
+    b->hobbes.sleeps = false;
+    a->effects = b->effects = false;
+    uint32_t x = 5;
+    int slept = 0;
+    double p[480][8], q[480][8], worst = 0, loudest = 0;
+    for (int i = 0; i < 1500; ++i) {  // 15 s: bursts of notes from 5 programs, with gaps in which voices finish
+        const int burst = i % 300;
+        x = x * 1664525 + 1013904223;
+        std::vector<uint8_t> v{0xFE};
+        if (burst == 0) v = {0xB0, 64, 0, 0xB0, 123, 0, 0xC0, uint8_t(x >> 20 & 63)};
+        else if (burst < 100 && x >> 30) v = {uint8_t(x >> 29 & 1 ? 0x90 : 0x80), uint8_t(36 + (x >> 8 & 31)), uint8_t(1 + (x >> 16 & 126))};
+        else if (burst < 100 && x >> 28 == 0) v = {0xE0, 0, uint8_t(x >> 16 & 127)};
+        else if (burst == 100) v = {0xB0, 123, 0};
+        for (auto* m : {a.get(), b.get()}) m->midi(v.data(), int(v.size()));
+        a->render(p, 480);
+        b->render(q, 480);
+        for (int f = 0; f < 480; ++f)
+            for (int c = 0; c < 8; ++c) {
+                worst = std::max(worst, std::abs(p[f][c] - q[f][c]));
+                loudest = std::max(loudest, std::abs(q[f][c]));
+            }
+        int asleep = 0;
+        for (int n = 0; n < 24; ++n) asleep += a->hobbes.asleep(n);
+        slept = std::max(slept, asleep);
+    }
+    std::printf("  up to %d voices asleep, at most %.0f dB of difference\n", slept, 20 * std::log10(worst + 1e-12));
+    CHECK(slept >= 12);
+    CHECK(loudest > .05 && worst < 1e-6);  // -120 dB
+}
+
+TEST(snd_held_voice_stays_awake) {  // the OS keeps writing to it: only its key-up ends it
+    auto m = playing(1);
+    if (!m) return;
+    send(*m, {0x90, 60, 100});
+    render(*m, 1);
+    const auto awake = [&] { int c = 0; for (int n = 0; n < 24; ++n) c += (m->hobbes.read(1, uint32_t(n) * 32 + 6) | m->hobbes.read(1, uint32_t(n) * 32 + 22)) && !m->hobbes.asleep(n); return c; };
+    CHECK(awake() > 0);
+    send(*m, {0x80, 60, 64});
+    render(*m, 20);
+    CHECK_EQ(awake(), 0);
+}

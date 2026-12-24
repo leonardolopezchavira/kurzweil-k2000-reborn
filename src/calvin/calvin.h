@@ -12,7 +12,10 @@ public:
     void reset();
     void write(uint32_t offset, uint16_t v);  // offset 0..0xFFFF, even
     uint16_t read(uint32_t offset) const;     // what was written; bit 6 of $402 (ready) always set
-    void sample(int32_t out[kVoices]);        // one 48 kHz sample, full scale = 2^31, 6 dB below the ROM's level
+    // One 48 kHz sample, full scale = 2^31, 6 dB below the ROM's level. asleep: voices nobody hears; they only move on.
+    void sample(int32_t out[kVoices], const bool asleep[kVoices] = nullptr);
+    // What voice n gave in the last count samples, if nothing was written to it for longer. Noise: other noise.
+    void past(int n, int32_t* out, int count) const;
 
 private:
     struct Voice {
@@ -29,6 +32,7 @@ private:
     int word(const Voice& v, int64_t at) const;
     int32_t interpolate(const Voice& v) const;
     static void draw(Voice& v);
+    static void advance(Voice& v);
     void begin(Voice& v, const uint16_t* reg);
 
     std::vector<int16_t> rom_;

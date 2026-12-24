@@ -124,7 +124,9 @@ void Machine::step() {
 
 void Machine::makeSample(double out[8]) {
     int32_t voices[Calvin::kVoices];
-    calvin.sample(voices);
+    bool asleep[Calvin::kVoices];
+    for (int n = 0; n < Calvin::kVoices; ++n) asleep[n] = hobbes.asleep(n);
+    calvin.sample(voices, asleep);
     int64_t mixed[8];
     hobbes.sample(voices, mixed);
     for (int i = 0; i < 8; ++i) out[i] = double(mixed[i]) / 2147483648.;
@@ -228,6 +230,14 @@ uint16_t Machine::device(uint32_t addr, int size, bool write, uint16_t v) {
         const uint16_t old = hobbesChip < 0 ? calvin.read(o) : hobbes.read(hobbesChip, o);
         if (!write) return size == 2 ? old : addr & 1 ? old & 0xFF : old >> 8;
         if (size == 1) v = addr & 1 ? uint16_t((old & 0xFF00) | (v & 0xFF)) : uint16_t((old & 0xFF) | v << 8);
+        if (const int voice = int(o >> 5); voice < Hobbes::kVoices) {
+            if (hobbes.asleep(voice)) {
+                int32_t past[Hobbes::kCatchUp];
+                calvin.past(voice, past, Hobbes::kCatchUp);
+                hobbes.catchUp(voice, past);
+            }
+            hobbes.stayAwake(voice);
+        }
         if (hobbesChip < 0) calvin.write(o, v);
         else hobbes.write(hobbesChip, o, v);
         return 0;

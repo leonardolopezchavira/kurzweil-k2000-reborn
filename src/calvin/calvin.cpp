@@ -125,19 +125,38 @@ int32_t Calvin::interpolate(const Voice& v) const {
     return int32_t(std::clamp<int64_t>(sum >> (kCoefBits - 15), INT32_MIN, INT32_MAX));
 }
 
-void Calvin::sample(int32_t out[kVoices]) {
+void Calvin::sample(int32_t out[kVoices], const bool asleep[kVoices]) {
     for (int n = 0; n < kVoices; ++n) {
         Voice& v = voices_[n];
         out[n] = 0;
         if (!v.running || !v.sounding) continue;
-        out[n] = interpolate(v);
-        if (v.step < kRamp) v.rate = v.from + (v.to - v.from) * ++v.step / kRamp;
-        v.position += uint64_t(v.rate);
-        while (int64_t(v.position >> 32) > v.end) {
-            v.position -= uint64_t(v.end - v.loop + 1) << 32;
-            v.looped = true;
-        }
-        if (v.mode == 3) draw(v);
+        if (!asleep || !asleep[n]) out[n] = interpolate(v);
+        advance(v);
+    }
+}
+
+void Calvin::advance(Voice& v) {
+    if (v.step < kRamp) v.rate = v.from + (v.to - v.from) * ++v.step / kRamp;
+    v.position += uint64_t(v.rate);
+    while (int64_t(v.position >> 32) > v.end) {
+        v.position -= uint64_t(v.end - v.loop + 1) << 32;
+        v.looped = true;
+    }
+    if (v.mode == 3) draw(v);
+}
+
+void Calvin::past(int n, int32_t* out, int count) const {
+    Voice v = voices_[n];
+    if (!v.running || !v.sounding) return void(std::fill(out, out + count, 0));
+    if (v.mode != 3) {
+        const int64_t first = (v.looped ? v.loop : std::min(v.loop, v.start)) << 32, length = (v.end - v.loop + 1) << 32;
+        int64_t at = int64_t(v.position) - v.rate * count;
+        if (at < first) at = v.looped ? first + ((at - first) % length + length) % length : first;
+        v.position = uint64_t(at);
+    }
+    for (int i = 0; i < count; ++i) {
+        out[i] = interpolate(v);
+        advance(v);
     }
 }
 

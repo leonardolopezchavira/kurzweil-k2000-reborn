@@ -26,6 +26,7 @@ const char* const kUsage =
     "  --midi HEX      bytes for MIDI In, such as 903C64 (note on); they arrive during the next --run\n"
     "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float\n"
     "  --dry           leave the effects unit out of what is recorded\n"
+    "  --no-sleep      work out finished voices too, to check that nobody hears them\n"
     "  --screen        print the screen\n"
     "  --log FILE      write every device access from here on to FILE\n"
     "  --where         the ten most-run addresses of the last second\n"
@@ -200,6 +201,8 @@ int main(int argc, char** argv) {
             if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
         } else if (opt == "--dry") {
             m->effects = false;
+        } else if (opt == "--no-sleep") {
+            m->hobbes.sleeps = false;
         } else if (opt == "--screen") {
             std::printf("%s", m->screen().c_str());
         } else if (opt == "--log") {

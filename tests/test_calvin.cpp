@@ -242,3 +242,23 @@ TEST(calvin_bad_addresses) {
         CHECK(peak(edge.play(0, 100)) > 0);
     }
 }
+
+TEST(calvin_past) {  // the last samples once more, in every direction of play, before and after the loop is reached
+    const auto rom = sine(3000, 37.3);
+    for (int mode : {0, 1, 2})
+        for (int played : {500, 5000})
+            for (uint32_t loop : {100u, 1900u, 2000u}) {
+                Player p(rom);
+                p.start(3, mode == 1 ? 2000 : 0, mode == 1 ? 100 : loop, 2000, 0x9123, 1 | mode << 1);
+                const auto all = p.play(3, played);
+                std::vector<int32_t> past(300);
+                p.c.past(3, past.data(), 300);
+                CHECK(std::equal(past.begin(), past.end(), all.end() - 300));
+                CHECK(p.play(3, 1)[0] != 0);
+            }
+    Player broken(rom);
+    broken.start(0, 0, 2001, 2000, 0x8000);  // no loop at all: silent
+    int32_t past[4] = {1, 1, 1, 1};
+    broken.c.past(0, past, 4);
+    CHECK(!past[0] && !past[3]);
+}

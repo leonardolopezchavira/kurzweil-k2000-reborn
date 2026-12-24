@@ -549,25 +549,25 @@ TEST(speed) {  // by hand, on a quiet computer: k2_app_tests speed
             p->prepareToPlay(rate, 128);
             play(*p, 200, {{0, juce::MidiMessage::programChange(1, program)}}, 128);
             juce::AudioBuffer<float> audio(p->getTotalNumOutputChannels(), 128);
-            const int blocks = 30 * rate / 128, again = 3 * rate / 128;
-            double sum = 0, worst = 0;
+            const int held = 20 * rate / 128, again = 2 * rate / 128, blocks = held + 10 * rate / 128;
+            double sum = 0, after = 0, worst = 0;
             int late = 0;
             for (int b = 0; b < blocks; ++b) {
                 juce::MidiBuffer midi;
-                for (int k = 0; k < 24; ++k) {  // 24 keys held, struck again every 3 s
-                    if (b % again == 0) midi.addEvent(note(true, 40 + 2 * k), k);
-                    if (b % again == again - 20) midi.addEvent(note(false, 40 + 2 * k), k);
+                for (int k = 0; k < 24; ++k) {  // 24 keys held, struck again every 2 s, when most voices sleep
+                    if (b < held && b % again == 0) midi.addEvent(note(true, 40 + 2 * k), k);
+                    if (b % again == again - 100) midi.addEvent(note(false, 40 + 2 * k), k);
                 }
                 const auto start = juce::Time::getHighResolutionTicks();
                 p->processBlock(audio, midi);
                 const double ms = 1000 * juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
-                sum += ms;
+                (b < held ? sum : after) += b < held || b >= held + 5 * rate / 128 ? ms : 0;
                 worst = std::max(worst, ms);
                 late += ms > 128000. / rate;
             }
-            const double percent = sum / 300;
-            std::printf("  %d Hz, program %d: %.1f %% of a core, longest block %.2f ms, late %d of %d\n", rate, program, percent, worst, late, blocks);
-            CHECK(percent <= 25 && late == 0);
+            const double percent = sum / 200;
+            std::printf("  %d Hz, program %d: %.1f %% of a core, %.1f %% after the notes, longest block %.2f ms, late %d of %d\n", rate, program, percent, after / 50, worst, late, blocks);
+            CHECK(percent <= 25 && (after / 50 < 12 || program == 2) && late == 0);  // 2 fades for 10 s
         }
 }
 

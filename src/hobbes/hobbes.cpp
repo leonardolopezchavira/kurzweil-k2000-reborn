@@ -12,6 +12,7 @@ void Hobbes::reset() {
     for (auto& chip : rows_)
         for (Row& r : chip) r = {0, 0, 0, kRamp, 0};
     for (bool& s : stale_) s = true;
+    for (int& i : idle_) i = 0;
 }
 
 void Hobbes::write(int chip, uint32_t offset, uint16_t v) {
@@ -21,8 +22,10 @@ void Hobbes::write(int chip, uint32_t offset, uint16_t v) {
         const uint32_t i = (offset - 0x400) >> 1;
         program_[chip][i >> 3][i & 7] = decodeStep(uint32_t(words_[chip][0x300 >> 1] & 0x3F) << 16 | v);
         for (bool& s : stale_) s = true;
+        for (int& idle : idle_) idle = 0;
     } else if (offset < 0x300) {
         Row& r = rows_[chip][offset >> 4];
+        idle_[offset >> 5] = 0;
         if (changed && (offset & 15) >= 4 && (offset & 15) < 8) stale_[offset >> 5] = true;
         switch (offset & 15) {
             case 0: r = {r.code, unwrapCode(v), r.code, 0, r.state}; break;
@@ -43,6 +46,17 @@ void Hobbes::renew(int n) {
     stale_[n] = false;
 }
 
+bool Hobbes::asleep(int n) const {
+    const int32_t lowest = unwrapCode(0x4000);
+    return sleeps && idle_[n] >= kSleep && rows_[1][2 * n].code == lowest && rows_[1][2 * n + 1].code == lowest;
+}
+
+void Hobbes::catchUp(int n, const int32_t in[kCatchUp]) {
+    int64_t unheard[8] = {};
+    if (connected(n))
+        for (int i = 0; i < kCatchUp; ++i) voice(n, in[i], unheard);
+}
+
 int Hobbes::interpreted() const {
     int count = 0;
     for (int n = 0; n < kVoices; ++n) count += connected(n) && !stale_[n] && !good_[n];
@@ -58,8 +72,10 @@ int Hobbes::longest() const {
 
 void Hobbes::sample(const int32_t in[kVoices], int64_t out[8]) {
     std::memset(out, 0, 8 * sizeof *out);
-    for (int n = 0; n < kVoices; ++n)
-        if (connected(n)) voice(n, in[n], out);
+    for (int n = 0; n < kVoices; ++n) {
+        if (connected(n) && !asleep(n)) voice(n, in[n], out);
+        if (idle_[n] < kSleep) ++idle_[n];
+    }
 }
 
 void Hobbes::voice(int n, int64_t in, int64_t out[8]) {
