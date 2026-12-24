@@ -6,7 +6,8 @@ namespace k2 {
 
 void Scanner::reset() {
     in_ = out_ = heardCount_ = 0;
-    last_ = 0;
+    last_ = status_ = volume_[0] = volume_[1] = 0;
+    number_ = 0xFF;
     report();
 }
 
@@ -42,6 +43,15 @@ void Scanner::fromOs(uint8_t byte) {
     heard_[heardCount_++ % heard_.size()] = byte;
     if (last_ == 0xD2 && byte == 0x00) report();
     last_ = byte;
+    if (byte & 0x80) {
+        status_ = byte;
+        number_ = 0xFF;
+    } else if (status_ == 0xB1 && number_ == 0xFF) {
+        number_ = byte;
+    } else if (status_ == 0xB1) {  // controller 1: effect, 2: dry
+        if (number_ == 1 || number_ == 2) volume_[number_ - 1] = byte;
+        number_ = 0xFF;
+    }
 }
 
 std::vector<uint8_t> Scanner::heard() const {

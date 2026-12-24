@@ -24,7 +24,8 @@ const char* const kUsage =
     "  --wheel N       turn the wheel by N clicks, then run 200 ms\n"
     "  --key NOTE VEL  key message (hex; velocity 0 = up), then run 200 ms\n"
     "  --midi HEX      bytes for MIDI In, such as 903C64 (note on); they arrive during the next --run\n"
-    "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float, no effects yet\n"
+    "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float\n"
+    "  --dry           leave the effects unit out of what is recorded\n"
     "  --screen        print the screen\n"
     "  --log FILE      write every device access from here on to FILE\n"
     "  --where         the ten most-run addresses of the last second\n"
@@ -44,7 +45,7 @@ public:
         return file_ != nullptr;
     }
     bool isOpen() const { return file_ != nullptr; }
-    void add(const int64_t (*in)[8], int frames) {
+    void add(const double (*in)[8], int frames) {
         for (int i = 0; i < frames; ++i) {
             float v[2];
             output_.process(in[i], v);
@@ -109,7 +110,7 @@ int main(int argc, char** argv) {
 
     Wav wav;
     const auto advance = [&](uint64_t ms) {
-        int64_t block[48][8];
+        double block[48][8];
         if (!wav.isOpen()) return m->run(ms * kMs);
         for (; ms; --ms) {
             m->render(block, 48);
@@ -147,12 +148,16 @@ int main(int argc, char** argv) {
         if (opt == "--ram-in") {
             const std::string path = argv[++i];
             const auto ram = readFile(path);
+            if (ram.size() == 0x40000)
+                return fail(path + ": saved by an older version, without the effects unit's memory. Make a new one:\n"
+                                   "k2emu --run 3000 --press enter --run 45000 --ram-out " + path);
             if (!m->setRam(ram))
                 return fail(path + ": " + std::to_string(ram.size()) + " bytes, expected " + std::to_string(m->ram().size()));
             m->powerOn();
         } else if (opt == "--ram-out") {
             std::ofstream f(argv[++i], std::ios::binary);
-            f.write(reinterpret_cast<const char*>(m->ram().data()), std::streamsize(m->ram().size()));
+            const auto ram = m->ram();
+            f.write(reinterpret_cast<const char*>(ram.data()), std::streamsize(ram.size()));
             if (!f.flush()) return fail(std::string("cannot write ") + argv[i]);
         } else if (opt == "--run") {
             const std::string ms = argv[++i];
@@ -191,6 +196,8 @@ int main(int argc, char** argv) {
         } else if (opt == "--wav") {
             if (wav.isOpen()) return fail("--wav: only one file");
             if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
+        } else if (opt == "--dry") {
+            m->effects = false;
         } else if (opt == "--screen") {
             std::printf("%s", m->screen().c_str());
         } else if (opt == "--log") {

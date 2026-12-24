@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "check.h"
@@ -10,7 +11,7 @@ constexpr uint64_t kSecond = 16'000'000;
 
 k2::Roms blankRoms() {
     k2::Roms r{std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x20000),
-               std::vector<uint8_t>(0x20000), std::vector<uint8_t>(1024), {}};
+               std::vector<uint8_t>(0x20000), std::vector<uint8_t>(1024), {}, std::vector<uint8_t>(0x10000)};
     for (auto& v : r.pcm) v.resize(0x100000);
     return r;
 }
@@ -72,19 +73,31 @@ TEST(machine_devices) {
     CHECK(seen[3].write && seen[3].addr == 0x600012 && seen[3].value == 0xBEEF && seen[3].size == 2);
 }
 
+TEST(machine_fx_rom_missing) {
+    std::string err;
+    k2::Roms r = blankRoms();
+    r.fx.clear();
+    CHECK(k2::Machine::create(r, err) == nullptr);
+    CHECK(err.find("fx.bin") != std::string::npos);
+}
+
 TEST(machine_ram_size) {
     std::string err;
     auto m = k2::Machine::create(blankRoms(), err);
     m->powerOn();
     m->write16(0x100000, 0x1234);
     const std::vector<uint8_t> before = m->ram();
+    CHECK_EQ(before.size(), 0x42000);
     std::vector<uint8_t> ram(before.size() - 1, 0x55);
     CHECK(!m->setRam(ram));
+    CHECK(!m->setRam(std::vector<uint8_t>(0x40000)));  // saved before the effects unit was built
     CHECK(m->ram() == before);
     ram.push_back(0x55);
     CHECK(m->setRam(ram));
+    CHECK(m->ram() == ram);
     m->powerOn();
-    CHECK(m->ram() == ram);  // battery RAM survives power-on
+    const std::vector<uint8_t> after = m->ram();
+    CHECK(std::equal(ram.begin(), ram.begin() + 0x40000, after.begin()));  // battery RAM survives power-on
 }
 
 TEST(machine_same_in_any_slices) {
@@ -109,8 +122,8 @@ TEST(machine_names_missing_pcm) {
 TEST(machine_sample_clock) {
     auto m = firmwareMachine();
     if (!m) return;
-    std::vector<int64_t> out(48000 * 8);
-    m->render(reinterpret_cast<int64_t(*)[8]>(out.data()), 48000);
+    std::vector<double> out(48000 * 8);
+    m->render(reinterpret_cast<double(*)[8]>(out.data()), 48000);
     CHECK(m->clocks() >= kSecond && m->clocks() < kSecond + 200);
     m->run(kSecond);  // a render counts as time that has passed
     CHECK(m->clocks() >= 2 * kSecond && m->clocks() < 2 * kSecond + 400);
@@ -149,19 +162,19 @@ TEST(machine_midi_whole_messages) {
 TEST(machine_power_on_clears) {
     auto m = running();  // the OS has loaded the microcode
     if (!m) return;
-    int64_t out[100][8];
+    double out[100][8];
     const auto loud = [&] {
         m->render(out, 100);
-        int64_t top = 0;
-        for (const auto& frame : out) top = std::max(top, std::abs(frame[0]));
+        double top = 0;
+        for (const auto& frame : out) top = std::max(top, std::fabs(frame[0]));
         return top;
     };
-    CHECK_EQ(loud(), 0);
+    CHECK(loud() == 0);
     const uint32_t words[][2] = {  // four gains of 1 and a looping sample
         {0x600004, 2}, {0x600014, 0}, {0x680004, 0x80}, {0x680006, 0}, {0x680014, 2}, {0x680016, 0x48}, {0x5F0012, 0x8000},
         {0x5F0006, 0xF000}, {0x5F0002, 0x1000}, {0x5F000A, 0x1000}, {0x5F0016, 1}};
     for (const auto& w : words) m->write16(w[0], uint16_t(w[1]));
     CHECK(loud() > 0);
     m->powerOn();
-    CHECK_EQ(loud(), 0);
+    CHECK(loud() == 0);
 }

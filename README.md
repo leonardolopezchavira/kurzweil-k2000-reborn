@@ -1,10 +1,10 @@
 # K2000 Reborn
 
 An emulator of the Kurzweil K2000 that runs its original operating system. Early work: the OS boots
-and plays programs into a WAV file, without effects yet.
+and plays its programs into a WAV file, through the original firmware of its effects unit.
 
 ROMs are not included. `python tools/get_roms.py <folder with your ROM dumps>` copies the files it needs to `roms/`:
-engine and setup ROMs, the display font and the eight sample ROMs.
+engine and setup ROMs, the display font, the eight sample ROMs and the effects unit's ROM.
 
 Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
 
@@ -16,7 +16,8 @@ Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
 The last one needs a saved memory file, made below.
 
 Try it: `build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen` goes from blank memory to the
-program page. Add `--ram-out k2.nv` to keep the memory, then hear the vibes program:
+program page. Add `--ram-out k2.nv` to keep the memory (files from before the effects unit have to be made again), then
+hear the vibes program:
 
     build-msvc\Release\k2emu.exe --ram-in k2.nv --run 3000 --midi C054 --run 1000 --wav vibes.wav --midi 903C64 --run 2000 --midi 803C40 --run 3000
 

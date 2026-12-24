@@ -10,12 +10,12 @@
 
 namespace {
 
-using Frame = std::array<int64_t, 8>;
+using Frame = std::array<double, 8>;
 
 std::vector<Frame> render(k2::Machine& m, double seconds, int block = 4096) {
     std::vector<Frame> v(size_t(seconds * 48000));
     for (size_t i = 0; i < v.size(); i += size_t(block))
-        m.render(reinterpret_cast<int64_t(*)[8]>(v.data() + i), int(std::min(size_t(block), v.size() - i)));
+        m.render(reinterpret_cast<double(*)[8]>(v.data() + i), int(std::min(size_t(block), v.size() - i)));
     return v;
 }
 
@@ -46,15 +46,35 @@ void choose(k2::Machine& m, int program) {
 
 std::unique_ptr<k2::Machine> playing(int program) {
     auto m = running();
+    if (m) m->effects = false;
     if (m) choose(*m, program);
     return m;
 }
 
-uint64_t hashOf(const std::vector<Frame>& v) {
+uint64_t hashOf(const std::vector<Frame>& v, double scale = 2147483648.) {  // dry sound is whole numbers of 1 / 2^31
     Fnv f;
     for (const Frame& x : v)
-        for (int64_t y : x) f.add(y);
+        for (double y : x) f.add(int64_t(y * scale));
     return f.h;
+}
+
+uint64_t loadedEffect(const k2::Machine& m) {
+    Fnv f;
+    for (int k = 0; k < 240; ++k)
+        if (k != 2 && k != 3 && k != 8 && k != 9) f.add(m.fx.effect()[k]);  // those four belong to the sweep
+    return f.h;
+}
+
+uint64_t effectRef(uint32_t number) {
+    for (const RefCase& c : refCases("load", "fx_ref.txt"))
+        if (c.a == number) return c.hash;
+    return 0;
+}
+
+std::unique_ptr<k2::Machine> withEffects(int program) {
+    auto m = running();
+    if (m) choose(*m, program);
+    return m;
 }
 
 }  // namespace
@@ -104,7 +124,7 @@ TEST(snd_stereo) {
     CHECK(crossings >= 2);
     auto n = playing(98);
     send(*n, {0x90, 60, 100});
-    for (const Frame& x : render(*n, 1)) CHECK_EQ(x[0], x[1]);
+    for (const Frame& x : render(*n, 1)) CHECK(x[0] == x[1]);
 }
 
 TEST(snd_block_size) {
@@ -113,6 +133,7 @@ TEST(snd_block_size) {
     for (int block : {1, 64, 4096}) {
         auto m = playing(84);
         if (!m) return;
+        m->effects = true;
         send(*m, {0x90, 60, 100});
         seen[i++] = hashOf(render(*m, 1, block));
     }
@@ -166,4 +187,76 @@ TEST(snd_hash) {  // changes only with the sound; the same on every compiler
         if (h != k.hash) std::printf("  FAIL program %d: hash 0x%016llX\n", k.program, static_cast<unsigned long long>(h));
         CHECK(h == k.hash);
     }
+}
+
+TEST(snd_hash_effect) {  // the same with the effects unit
+    const struct { int program; uint64_t hash; } known[] = {{98, 0x2C55B3B7A07DECF4}, {84, 0x8E5F3EF981CD0967}};
+    for (const auto& k : known) {
+        auto m = withEffects(k.program);
+        if (!m) return;
+        send(*m, {0x90, 60, 100});
+        const uint64_t h = hashOf(render(*m, 1), 1099511627776.);
+        if (h != k.hash) std::printf("  FAIL program %d: hash 0x%016llX\n", k.program, static_cast<unsigned long long>(h));
+        CHECK(h == k.hash);
+    }
+}
+
+TEST(snd_effect_follows_program) {
+    auto m = running();
+    if (!m) return;
+    const int cases[][2] = {{98, 1}, {17, 9}, {4, 32}, {31, 2}};  // program, effect; none of them moves a parameter
+    for (const auto& c : cases) {
+        choose(*m, c[0]);
+        CHECK_EQ(loadedEffect(*m), effectRef(uint32_t(c[1])));
+    }
+    const int levels[][3] = {{98, 0x78, 0x7A}, {84, 0x7B, 0x77}};  // 51 and 48 % wet: OS table $536E
+    for (const auto& c : levels) {
+        choose(*m, c[0]);
+        CHECK_EQ(m->scanner.dry(), c[1]);
+        CHECK_EQ(m->scanner.effect(), c[2]);
+    }
+}
+
+TEST(snd_reverb_tail) {
+    double after[2];
+    for (bool effects : {false, true}) {
+        auto m = withEffects(98);
+        if (!m) return;
+        m->effects = effects;
+        send(*m, {0x90, 60, 100});
+        const double loud = rms(mix(render(*m, 1)), 0, .5, 1);
+        send(*m, {0x80, 60, 64});
+        after[effects] = 20 * std::log10(rms(mix(render(*m, 2.1)), 0, 2, 2.1) / loud + 1e-10);
+    }
+    std::printf("  effect: 2 s after key-up %.0f dB, without the unit %.0f\n", after[1], after[0]);
+    CHECK(after[1] > -60 && after[1] - after[0] > 20);
+}
+
+TEST(snd_fast_program_changes) {
+    auto m = withEffects(98);
+    if (!m) return;
+    for (int i = 0; i < 40; ++i) {
+        const int program = i * 37 % 99 + 1;
+        send(*m, {0xB0, 0, 0, 0xB0, 32, 0, 0xC0, program, 0x90, 40 + i, 100});
+        m->run(30 * kMs);
+    }
+    for (int i = 0; i < 40; ++i) send(*m, {0x80, 40 + i, 64});
+    choose(*m, 31);
+    m->run(1000 * kMs);
+    CHECK_EQ(loadedEffect(*m), effectRef(2));
+    send(*m, {0x90, 60, 100});
+    CHECK(rms(mix(render(*m, 1)), 0, 0, 1) > .01);
+}
+
+TEST(snd_power_cycle_effect) {
+    auto m = withEffects(98);
+    if (!m) return;
+    send(*m, {0x90, 60, 100});
+    m->run(1000 * kMs);
+    const uint64_t effect = loadedEffect(*m);
+    CHECK(rms(mix(render(*m, .5)), 0, 0, .5) > .01);
+    m->powerOn();
+    CHECK(rms(mix(render(*m, 4)), 0, 0, 4) < 1e-6);
+    choose(*m, 98);
+    CHECK_EQ(loadedEffect(*m), effect);
 }

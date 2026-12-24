@@ -6,7 +6,7 @@ namespace k2 {
 
 namespace {
 
-constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024, kPcm = 0x100000;
+constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000;
 constexpr size_t kRamSize = 0x40000;         // 256 KB, repeating within its block
 constexpr uint64_t kSerialByte = 5120;       // clocks per byte at 31,250 baud
 constexpr int kMidiChannel = 0, kScannerChannel = 1;
@@ -43,7 +43,7 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
         {"lcd_font.bin", r.font, kFont},
         {"pcm1h.bin", r.pcm[0], kPcm}, {"pcm1l.bin", r.pcm[1], kPcm}, {"pcm2h.bin", r.pcm[2], kPcm},
         {"pcm2l.bin", r.pcm[3], kPcm}, {"pcm3h.bin", r.pcm[4], kPcm}, {"pcm3l.bin", r.pcm[5], kPcm},
-        {"pcm4h.bin", r.pcm[6], kPcm}, {"pcm4l.bin", r.pcm[7], kPcm}};
+        {"pcm4h.bin", r.pcm[6], kPcm}, {"pcm4l.bin", r.pcm[7], kPcm}, {"fx.bin", r.fx, kFx}};
     for (const auto& f : files)
         if (f.data.size() != f.size) {
             err = std::string(f.name) + ": " + (f.data.empty() ? "missing or empty" : std::to_string(f.data.size()) + " bytes") +
@@ -54,7 +54,7 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
 }
 
 Machine::Machine(const Roms& r)
-    : lcd(fontArray(r.font)), calvin(words(r.pcm)), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
+    : lcd(fontArray(r.font)), calvin(words(r.pcm)), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
       setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize) {}
 
 void Machine::powerOn() {
@@ -63,6 +63,8 @@ void Machine::powerOn() {
     scanner.reset();
     calvin.reset();
     hobbes.reset();
+    fx.reset();
+    for (auto& frame : others_) std::fill(frame, frame + 6, 0.);
     latch_ = 0;
     clock_ = target_ = nextScannerByte_ = nextMidiByte_ = made_ = 0;
     midiIn_ = midiOut_ = 0;
@@ -71,9 +73,16 @@ void Machine::powerOn() {
 }
 
 bool Machine::setRam(const std::vector<uint8_t>& ram) {
-    if (ram.size() != ram_.size()) return false;
-    ram_ = ram;
+    if (ram.size() != kRamSize + fx.ram().size()) return false;
+    std::copy(ram.begin(), ram.begin() + kRamSize, ram_.begin());
+    std::copy(ram.begin() + kRamSize, ram.end(), fx.ram().begin());
     return true;
+}
+
+std::vector<uint8_t> Machine::ram() const {
+    std::vector<uint8_t> v = ram_;
+    v.insert(v.end(), fx.ram().begin(), fx.ram().end());
+    return v;
 }
 
 std::string Machine::screen() const {
@@ -84,14 +93,14 @@ std::string Machine::screen() const {
 
 void Machine::run(uint64_t clocks) {
     target_ += clocks;
-    int64_t unheard[8];
+    double unheard[8];
     while (clock_ < target_) {
         while (sampleDue()) makeSample(unheard);
         step();
     }
 }
 
-void Machine::render(int64_t (*out)[8], int frames) {
+void Machine::render(double (*out)[8], int frames) {
     for (int i = 0; i < frames; ++i) {
         while (!sampleDue()) step();
         makeSample(out[i]);
@@ -107,11 +116,19 @@ void Machine::step() {
     serve();
 }
 
-void Machine::makeSample(int64_t out[8]) {
+void Machine::makeSample(double out[8]) {
     int32_t voices[Calvin::kVoices];
     calvin.sample(voices);
-    hobbes.sample(voices, out);
-    ++made_;
+    int64_t mixed[8];
+    hobbes.sample(voices, mixed);
+    for (int i = 0; i < 8; ++i) out[i] = double(mixed[i]) / 2147483648.;
+    double a[2];
+    fx.sample(out, a);
+    double* others = others_[made_++ % Fx::kDelay];
+    if (effects) {
+        std::copy(a, a + 2, out);
+        std::swap_ranges(others, others + 6, out + 2);
+    }
 }
 
 bool Machine::midi(const uint8_t* bytes, int count) {
@@ -124,7 +141,11 @@ void Machine::serve() {
     int channel;
     uint8_t byte;
     while (io_.transmitted(channel, byte))
-        if (channel == kScannerChannel) scanner.fromOs(byte);
+        if (channel == kScannerChannel) {  // the panel and the effects unit are on the same line
+            scanner.fromOs(byte);
+            fx.levels(scanner.dry(), scanner.effect());
+            fx.hear(byte);
+        }
     if (midiIn_ != midiOut_ && clock_ >= nextMidiByte_ && io_.receive(kMidiChannel, midi_[midiOut_ % midi_.size()])) {
         ++midiOut_;
         nextMidiByte_ = clock_ + kSerialByte;

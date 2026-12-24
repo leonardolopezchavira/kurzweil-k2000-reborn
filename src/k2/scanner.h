@@ -16,6 +16,8 @@ public:
     void key(uint8_t note, uint8_t vel);   // velocity 0 = key up
     bool next(uint8_t& byte);              // next byte for the OS
     void fromOs(uint8_t byte);
+    int dry() const { return volume_[1]; }     // of pair A, 0 to 127, half a dB a step
+    int effect() const { return volume_[0]; }  // of what the effects unit returns
     std::vector<uint8_t> heard() const;    // the last 4096 bytes from the OS, effects SysEx included
 
 private:
@@ -25,7 +27,9 @@ private:
     std::array<uint8_t, 1024> queue_{};
     std::array<uint8_t, 4096> heard_{};
     uint32_t in_, out_, heardCount_;
-    uint8_t last_;  // the previous byte from the OS
+    uint8_t last_;              // the previous byte from the OS
+    uint8_t status_, number_;  // of the message from the OS; number_ $FF: a message's first data byte is next
+    uint8_t volume_[2];
 };
 
 }  // namespace k2
