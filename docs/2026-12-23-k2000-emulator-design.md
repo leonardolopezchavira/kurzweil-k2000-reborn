@@ -137,7 +137,7 @@ Each stage gets its own plan, and stops for the user at its end.
    prints the screen, showing a factory program's name; a button press changes the program; two runs are
    identical. **No-go:** the OS waits for a hardware answer that its own code, the manual, the diagnostics
    and later OS versions don't explain. The user then decides between more digging and approach B.
-2. **One program** (built 2026-12-23, waiting for the user's ears; 6 % of a core with 1 voice, 42 % with 24)**.** MIDI in, sample chip, Hobbes, output. **Done:** one stereo and one filtered factory
+2. **One program** (done 2026-12-23, accepted by ear; 6 % of a core with 1 voice, 42 % with 24)**.** MIDI in, sample chip, Hobbes, output. **Done:** one stereo and one filtered factory
    program play from the OS's own writes. The OS's per-tick coefficients match `voice.py`'s, or each
    difference is explained. The user accepts them by ear.
 3. **All programs and effects.** **Done:** all 199 render without errors, are compared with the Python
