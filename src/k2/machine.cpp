@@ -8,6 +8,7 @@ namespace {
 
 constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000;
 constexpr size_t kRamSize = 0x40000;         // 256 KB, repeating within its block
+constexpr size_t kPramSize = 0xC0000;        // at $400000
 constexpr uint64_t kSerialByte = 5120;       // clocks per byte at 31,250 baud
 constexpr int kMidiChannel = 0, kScannerChannel = 1;
 
@@ -56,12 +57,17 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
                   ", expected " + std::to_string(f.size) + " bytes";
             return nullptr;
         }
-    return std::unique_ptr<Machine>(new Machine(r));
+    Samples samples(static_cast<int16_t*>(std::calloc(kSampleWords, 2)));  // the pages come when they are used
+    if (!samples) {
+        err = "not enough memory";
+        return nullptr;
+    }
+    return std::unique_ptr<Machine>(new Machine(r, std::move(samples)));
 }
 
-Machine::Machine(const Roms& r)
-    : lcd(fontArray(r.font)), calvin(words(r.pcm)), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
-      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize), midi_(kMidiQueue) {}
+Machine::Machine(const Roms& r, Samples samples)
+    : samples_(std::move(samples)), lcd(fontArray(r.font)), calvin(words(r.pcm), samples_.get(), kSampleWords), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
+      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize), pram_(kPramSize), midi_(kMidiQueue) {}
 
 void Machine::powerOn() {
     io_.reset();
@@ -79,15 +85,18 @@ void Machine::powerOn() {
 }
 
 bool Machine::setRam(const std::vector<uint8_t>& ram) {
-    if (ram.size() != kRamSize + fx.ram().size()) return false;
+    const size_t small = kRamSize + fx.ram().size();
+    if (ram.size() != small && ram.size() != small + kPramSize) return false;
     std::copy(ram.begin(), ram.begin() + kRamSize, ram_.begin());
-    std::copy(ram.begin() + kRamSize, ram.end(), fx.ram().begin());
+    std::copy(ram.begin() + kRamSize, ram.begin() + std::ptrdiff_t(small), fx.ram().begin());
+    std::fill(std::copy(ram.begin() + std::ptrdiff_t(small), ram.end(), pram_.begin()), pram_.end(), uint8_t(0));
     return true;
 }
 
 std::vector<uint8_t> Machine::ram() const {
     std::vector<uint8_t> v = ram_;
     v.insert(v.end(), fx.ram().begin(), fx.ram().end());
+    if (std::any_of(pram_.begin(), pram_.end(), [](uint8_t b) { return b != 0; })) v.insert(v.end(), pram_.begin(), pram_.end());
     return v;
 }
 
@@ -181,7 +190,8 @@ uint8_t* Machine::memory(uint32_t addr, bool write) {
         if (block1 != swapped) return &ram_[addr & (kRamSize - 1)];
         return write ? nullptr : &engine_[addr & 0xFFFFF];
     }
-    if (!write && addr >= 0x280000 && addr < 0x280000 + setup_.size()) return &setup_[addr - 0x280000];
+    if (addr < 0x300000) return write ? nullptr : &setup_[addr & (2 * kSetupHalf - 1)];
+    if (addr - 0x400000 < kPramSize && addr - io_.base() >= 0x400) return &pram_[addr - 0x400000];
     return nullptr;
 }
 
@@ -210,9 +220,27 @@ void Machine::write16(uint32_t addr, uint16_t v) {
 }
 
 uint16_t Machine::access(uint32_t addr, int size, bool write, uint16_t v) {
+    if (addr >= 0x800000 && addr - io_.base() >= 0x400 && sampleMemory(addr, size, write, v)) return v;
     const uint16_t result = device(addr, size, write, v);
     if (onDevice) onDevice({clock_, cpu.instructionAddress(), addr, write ? v : result, uint8_t(size), write});
     return result;
+}
+
+// 4M words of sample memory at $800000. Banks 8 to 15 are the RAM; 4 to 7 are ROM, of which only the first block is fitted.
+bool Machine::sampleMemory(uint32_t addr, int size, bool write, uint16_t& v) {
+    const uint32_t at = uint32_t(latch_ & 7) << 22 | (addr & 0x7FFFFF) >> 1;
+    if (!(latch_ & 8)) {
+        if ((latch_ & 7) != 4) return false;
+        if (!write) v = calvin.rom(at & 0x3FFFFF);
+    } else if (!write) {
+        v = uint16_t(samples_[at]);
+    } else {
+        const uint16_t old = uint16_t(samples_[at]);
+        samples_[at] = int16_t(size == 2 ? v : addr & 1 ? (old & 0xFF00) | (v & 0xFF) : (old & 0xFF) | v << 8);
+        sampleWrites_.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (!write && size == 1) v = addr & 1 ? v & 0xFF : v >> 8;
+    return true;
 }
 
 // Reads return the value; writes return 0.
@@ -253,10 +281,11 @@ uint16_t Machine::device(uint32_t addr, int size, bool write, uint16_t v) {
             lcd.command(uint8_t(v));
             return 0;
         case 0x7E0001:
-            if (write) latch_ = uint8_t(v);
+            if (write) latch_ = uint8_t((v & 0xFF) | (latch_ & 0x10));
             return latch_;
         case 0x720001: return 0x80;  // floppy controller: ready, no drive answers yet
     }
+    if (addr >= 0x7C0000 && addr < 0x7E0000) return size == 2 ? 0xFFFF : 0xFF;  // no sampling option
     if (addr >= 0x720000 && addr < 0x7E0000) return 0;
     return size == 2 ? 0xFFFF : 0xFF;
 }

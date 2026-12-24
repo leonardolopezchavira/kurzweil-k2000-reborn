@@ -17,6 +17,7 @@ constexpr uint64_t kMs = 16000;
 const char* const kUsage =
     "usage: k2emu [options, carried out in order]\n"
     "  --roms DIR      ROM folder (default roms)\n"
+    "  --os VERSION    1.0C (default) or 3.87C\n"
     "  --ram-in FILE   load battery RAM, then power on\n"
     "  --ram-out FILE  save battery RAM\n"
     "  --run MS        run for MS milliseconds of machine time\n"
@@ -104,7 +105,7 @@ std::vector<uint8_t> hexBytes(const std::string& s) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string romDir = "roms";
+    std::string romDir = "roms", os = "1.0C";
     std::unique_ptr<k2::Machine> m;
     std::map<uint32_t, int> pcs;
     std::FILE* log = nullptr;
@@ -129,7 +130,7 @@ int main(int argc, char** argv) {
 
     for (int i = 1; i < argc; ++i) {
         const std::string opt = argv[i];
-        const bool takes = opt == "--roms" || opt == "--ram-in" || opt == "--ram-out" || opt == "--run" ||
+        const bool takes = opt == "--roms" || opt == "--os" || opt == "--ram-in" || opt == "--ram-out" || opt == "--run" ||
                            opt == "--press" || opt == "--wheel" || opt == "--key" || opt == "--log" ||
                            opt == "--midi" || opt == "--wav";
         if (i + (opt == "--key" ? 2 : takes ? 1 : 0) >= argc) {
@@ -140,9 +141,15 @@ int main(int argc, char** argv) {
             romDir = argv[++i];
             continue;
         }
+        if (opt == "--os") {
+            os = argv[++i];
+            if (os != "1.0C" && os != "3.87C") return fail("--os " + os + ": expected 1.0C or 3.87C");
+            if (m) return fail("--os goes before the options that need the machine");
+            continue;
+        }
         if (!m) {
             std::string err;
-            const k2::Roms roms = loadRoms(romDir);
+            const k2::Roms roms = loadRoms(romDir, os);
             m = k2::Machine::create(roms, err);
             if (!m) return fail(romDir + "/" + err);
             if (!k2::knownFxRom(roms)) return fail(romDir + "/fx.bin: not the K2000's effects ROM");

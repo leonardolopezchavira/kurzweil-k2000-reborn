@@ -1,7 +1,9 @@
 #pragma once
 // The K2000 around the CPU: memory map, clocking and wiring. No file access and no allocation while running.
 #include <array>
+#include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <string>
@@ -45,9 +47,19 @@ public:
     bool midiOut(uint8_t& byte);  // the next byte of MIDI Out; the oldest are lost when 4096 wait
     uint64_t clocks() const { return clock_; }
     std::string screen() const;  // 8 lines of 40 characters
-    std::vector<uint8_t> ram() const;  // battery RAM: 256 KB, then the effects unit's 8 KB
+    // Battery RAM: 256 KB, then the effects unit's 8 KB, then the 768 KB of the P/RAM option if anything is in it.
+    std::vector<uint8_t> ram() const;
     bool setRam(const std::vector<uint8_t>& ram);  // false, and nothing changes, on a wrong size
+    static constexpr size_t kSampleWords = 32u << 20;
+    int16_t* samples() { return samples_.get(); }  // sample RAM, 64 MB; kept at power-on
+    uint32_t sampleWrites() const { return sampleWrites_.load(std::memory_order_relaxed); }  // by the OS so far
 
+private:
+    struct Free { void operator()(int16_t* p) const { std::free(p); } };
+    using Samples = std::unique_ptr<int16_t[], Free>;
+    Samples samples_;  // before calvin, which reads it
+
+public:
     Scanner scanner;
     Lcd lcd;
     Calvin calvin;
@@ -64,8 +76,9 @@ public:
     int interruptAcknowledge(int level) override { return io_.acknowledge(level); }
 
 private:
-    explicit Machine(const Roms& roms);
+    Machine(const Roms& roms, Samples samples);
     uint8_t* memory(uint32_t addr, bool write);  // the byte in ROM or RAM, or null
+    bool sampleMemory(uint32_t addr, int size, bool write, uint16_t& v);  // false: nothing answers there
     uint16_t device(uint32_t addr, int size, bool write, uint16_t v);
     uint16_t access(uint32_t addr, int size, bool write, uint16_t v);
     void step();   // one instruction
@@ -74,8 +87,9 @@ private:
     void makeSample(double out[8]);
 
     Tmp68301 io_;
-    std::vector<uint8_t> engine_, setup_, ram_;
-    uint8_t latch_ = 0;  // $7E0001; bit 4 swaps ROM and RAM
+    std::vector<uint8_t> engine_, setup_, ram_, pram_;
+    std::atomic<uint32_t> sampleWrites_{0};
+    uint8_t latch_ = 0;  // $7E0001; bit 4 swaps ROM and RAM until the next power-on, bits 3 to 0: sample memory seen at $800000
     uint64_t clock_ = 0, target_ = 0, nextScannerByte_ = 0, nextMidiByte_ = 0;
     uint64_t made_ = 0;  // samples since power-on
     double others_[Fx::kDelay][6];  // pairs B to D wait as long as A takes through the effects unit

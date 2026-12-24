@@ -178,7 +178,7 @@ TEST(snd_broken_midi) {
 }
 
 TEST(snd_hash) {  // changes only with the sound; the same on every compiler
-    const struct { int program; uint64_t hash; } known[] = {{98, 0x2D78A94D6B1CB2ED}, {84, 0x101B0C214E43A205}};
+    const struct { int program; uint64_t hash; } known[] = {{98, 0xF48AB51A96C2C1C1}, {84, 0x9F45C13A0D414BA8}};
     for (const auto& k : known) {
         auto m = playing(k.program);
         if (!m) return;
@@ -190,7 +190,7 @@ TEST(snd_hash) {  // changes only with the sound; the same on every compiler
 }
 
 TEST(snd_hash_effect) {  // the same with the effects unit
-    const struct { int program; uint64_t hash; } known[] = {{98, 0x2C55B3B7A07DECF4}, {84, 0x8E5F3EF981CD0967}};
+    const struct { int program; uint64_t hash; } known[] = {{98, 0xF35AF7A4F99061BA}, {84, 0xB5B5442A11AC045E}};
     for (const auto& k : known) {
         auto m = withEffects(k.program);
         if (!m) return;

@@ -1,4 +1,4 @@
-"""Collect the 14 ROM files the emulator needs: python get_roms.py <research roms folder> [out folder]"""
+"""Collect the 16 ROM files the emulator knows (OS v1.0C and v3.87C): python get_roms.py <research roms folder> [out folder]"""
 import hashlib, pathlib, sys, zipfile
 
 src = pathlib.Path(sys.argv[1])
@@ -45,16 +45,18 @@ def unzip(name, *members):
 
 
 eng_hi, eng_lo = unzip("Kurzweil_K2000_v1.0_Calvin.zip", "V1.0_HI.BIN", "V1.0_LO.BIN")
+eng387_hi, eng387_lo = unzip("Kurzweil K2000 v3.87C (Calvin) OS Firmware ROMs.zip", "Kurzweil-Engine-387C-HI.dat", "Kurzweil-Engine-387C-LO.dat")
 (fx,) = unzip("Kurzweil-K2000-v3.54-_Janis_-OS-Audio-extra.zip", "KurzweilK2000/K2audio,v,4.BIN")
 su_hi, su_lo = one("k2000/*su_hi*v12ts*"), one("k2000/*su_lo*v12ts*")
 font = one("lm24014w_0101.bin")
 check("engine ROM", interleave(eng_hi, eng_lo), "a74c772b")
+check("v3.87C engine ROM", interleave(eng387_hi, eng387_lo), "e12566f7")
 check("setup ROM", interleave(su_hi, su_lo), "25c69a33")
 check("effects ROM", fx, "ff58bb86")
 if len(font) != 1024:
     sys.exit("lm24014w_0101.bin is not 1024 bytes")
 
-files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font, "fx": fx}
+files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "eng387_hi": eng387_hi, "eng387_lo": eng387_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font, "fx": fx}
 files.update({f"pcm{c}": sample_rom(c) for c in ("1h", "1l", "2h", "2l", "3h", "3l", "4h", "4l")})
 out.mkdir(parents=True, exist_ok=True)
 for name, data in files.items():

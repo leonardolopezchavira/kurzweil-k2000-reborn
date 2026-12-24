@@ -35,7 +35,10 @@ std::vector<int32_t> makeFilter() {
 
 }  // namespace
 
-Calvin::Calvin(std::vector<int16_t> rom) : rom_(std::move(rom)), filter_(makeFilter()), words_(0x8000) { reset(); }
+Calvin::Calvin(std::vector<int16_t> rom, const int16_t* ram, size_t ramWords)
+    : rom_(std::move(rom)), ram_(ram), ramWords_(ramWords), filter_(makeFilter()), words_(0x8000) {
+    reset();
+}
 
 void Calvin::reset() {
     std::fill(words_.begin(), words_.end(), uint16_t(0));
@@ -70,11 +73,14 @@ void Calvin::write(uint32_t offset, uint16_t value) {
 
 void Calvin::begin(Voice& v, const uint16_t* reg) {
     const auto address = [reg](int i) { return uint32_t(reg[i]) << 16 | reg[i + 1]; };
-    v.start = address(0);
-    v.end = address(2);
-    v.loop = address(4);
+    const bool ram = address(2) >= kRam;
+    const int64_t base = ram ? kRam : 0, size = int64_t(ram ? ramWords_ : rom_.size());
+    v.data = ram ? ram_ : rom_.data();
+    v.start = address(0) - base;
+    v.end = address(2) - base;
+    v.loop = address(4) - base;
     v.mode = reg[11] >> 1 & 3;
-    v.sounding = v.end < int64_t(rom_.size()) && v.loop <= v.end && v.start <= v.end && (v.mode != 1 || v.start >= v.loop);
+    v.sounding = v.end < size && std::min(v.loop, v.start) >= 0 && std::max(v.loop, v.start) <= v.end && (v.mode != 1 || v.start >= v.loop);
     if (v.mode == 1) {  // down from the start to the loop point, then again from the end
         v.mirror = v.loop + v.end;
         v.start = v.mirror - v.start;
@@ -105,7 +111,7 @@ void Calvin::draw(Voice& v) {
 int Calvin::word(const Voice& v, int64_t at) const {
     if (v.mode == 3) return v.noise[at % kTaps];
     if (v.mode == 1 || (v.mode == 2 && at > v.mirror)) at = (v.mode == 1 ? v.mirror : 2 * v.mirror) - at;
-    return rom_[size_t(at)];
+    return v.data[at];
 }
 
 int32_t Calvin::interpolate(const Voice& v) const {

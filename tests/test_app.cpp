@@ -416,6 +416,7 @@ TEST(rom_id) {
     k2::Roms roms = loadRoms(K2_ROM_DIR), found;
     if (roms.engHi.empty()) return std::puts("  skip: no ROMs"), void();
     for (const char* name : k2::app::kRomNames) {
+        if (!k2::app::romSlot(roms, name)) continue;  // of another OS
         Bytes& file = *k2::app::romSlot(roms, name);
         const char* what = k2::app::romName(file);
         CHECK(what && std::string(what) == name);
@@ -423,6 +424,16 @@ TEST(rom_id) {
         CHECK(!k2::app::romName(file));
     }
     CHECK(!k2::app::romSlot(roms, "pcm5h") && !k2::app::romName({}));
+}
+
+TEST(rom_id_387) {
+    k2::Roms roms = loadRoms(K2_ROM_DIR, "3.87C");
+    if (roms.engHi.empty()) return std::puts("  skip: no ROMs"), void();
+    for (const char* name : {"eng387_hi", "eng387_lo", "su_hi", "fx"}) {
+        const char* what = k2::app::romName(*k2::app::romSlot(roms, name, "3.87C"));
+        CHECK(what && std::string(what) == name);
+    }
+    CHECK(!k2::app::romSlot(roms, "eng_hi", "3.87C") && !k2::app::romSlot(roms, "eng387_hi"));
 }
 
 TEST(host_clock_late_in_a_long_song) {  // the position message ends at 4096 quarter notes, the clock does not

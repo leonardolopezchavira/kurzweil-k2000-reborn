@@ -262,3 +262,19 @@ TEST(calvin_past) {  // the last samples once more, in every direction of play, 
     broken.c.past(0, past, 4);
     CHECK(!past[0] && !past[3]);
 }
+
+TEST(calvin_plays_ram) {
+    const std::vector<int16_t> wave = sine(2000, 37);
+    std::vector<int16_t> ram(3000);
+    std::copy(wave.begin(), wave.end(), ram.begin() + 1000);
+    k2::Calvin both(std::vector<int16_t>(500), ram.data(), ram.size());
+    Player a(wave), b({});
+    b.c = std::move(both);
+    a.start(3, 0, 100, 1999, 0x9000);
+    b.start(3, 0x2000000 + 1000, 0x2000000 + 1100, 0x2000000 + 2999, 0x9000);
+    CHECK(a.play(3, 5000) == b.play(3, 5000) && peak(a.play(3, 100)) > 1000);
+    b.start(3, 0x2000000, 0x2000000, 0x2000000 + 3000, 0x8000);  // past the end
+    CHECK_EQ(peak(b.play(3, 100)), 0);
+    b.start(3, 0x1FFFFFF, 0x1FFFFFF, 0x2000000 + 2000, 0x8000);  // begins outside
+    CHECK_EQ(peak(b.play(3, 100)), 0);
+}

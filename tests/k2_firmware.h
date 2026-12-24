@@ -16,8 +16,10 @@ inline std::vector<uint8_t> readFile(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-inline k2::Roms loadRoms(const std::string& dir) {
-    k2::Roms r{readFile(dir + "/eng_hi.bin"), readFile(dir + "/eng_lo.bin"), readFile(dir + "/su_hi.bin"),
+// os: "1.0C" or "3.87C"
+inline k2::Roms loadRoms(const std::string& dir, const std::string& os = "1.0C") {
+    const std::string eng = dir + (os == "3.87C" ? "/eng387" : "/eng");
+    k2::Roms r{readFile(eng + "_hi.bin"), readFile(eng + "_lo.bin"), readFile(dir + "/su_hi.bin"),
                readFile(dir + "/su_lo.bin"), readFile(dir + "/lcd_font.bin"), {}, readFile(dir + "/fx.bin")};
     for (size_t i = 0; i < 8; ++i) r.pcm[i] = readFile(dir + "/pcm" + char('1' + i / 2) + (i & 1 ? "l" : "h") + ".bin");
     return r;
@@ -65,8 +67,8 @@ inline std::vector<std::array<std::array<int, 2>, 4>> romAlgorithms(const k2::Ro
 
 // A powered-on machine with the real ROMs, or null: "skip" when there are no ROM files at all, a failed test
 // when some are missing or wrong.
-inline std::unique_ptr<k2::Machine> firmwareMachine() {
-    const k2::Roms roms = loadRoms(K2_ROM_DIR);
+inline std::unique_ptr<k2::Machine> firmwareMachine(const std::string& os = "1.0C") {
+    const k2::Roms roms = loadRoms(K2_ROM_DIR, os);
     if (roms.engHi.empty() && roms.engLo.empty() && roms.setupHi.empty() && roms.setupLo.empty() && roms.font.empty()) {
         std::printf("  skip: no ROMs in %s\n", K2_ROM_DIR);
         return nullptr;
@@ -114,24 +116,31 @@ inline bool hardReset(k2::Machine& m) {
 }
 
 // Battery RAM right after a hard reset, made once; processes of one test run share it through the file K2_SAVED_RAM.
+inline std::vector<uint8_t> makeSavedRam(const std::string& os) {
+    const char* shared = std::getenv("K2_SAVED_RAM");
+    const std::string file = shared ? shared + (os == "1.0C" ? std::string() : os) : std::string();
+    std::vector<uint8_t> v = file.empty() ? std::vector<uint8_t>{} : readFile(file);
+    if (!v.empty()) return v;
+    auto m = firmwareMachine(os);
+    if (m && hardReset(*m)) v = m->ram();
+    if (!file.empty())
+        std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(v.data()), std::streamsize(v.size()));
+    return v;
+}
 inline const std::vector<uint8_t>& savedRam() {
-    static const std::vector<uint8_t> ram = [] {
-        const char* file = std::getenv("K2_SAVED_RAM");
-        std::vector<uint8_t> v = file ? readFile(file) : std::vector<uint8_t>{};
-        if (!v.empty()) return v;
-        auto m = firmwareMachine();
-        if (m && hardReset(*m)) v = m->ram();
-        if (file) std::ofstream(file, std::ios::binary).write(reinterpret_cast<const char*>(v.data()), std::streamsize(v.size()));
-        return v;
-    }();
+    static const std::vector<uint8_t> ram = makeSavedRam("1.0C");
+    return ram;
+}
+inline const std::vector<uint8_t>& savedRam387() {
+    static const std::vector<uint8_t> ram = makeSavedRam("3.87C");
     return ram;
 }
 
 // A machine on its program page, started from saved battery RAM.
-inline std::unique_ptr<k2::Machine> running() {
-    auto m = firmwareMachine();
+inline std::unique_ptr<k2::Machine> running(const std::string& os = "1.0C") {
+    auto m = firmwareMachine(os);
     if (!m) return m;
-    CHECK(m->setRam(savedRam()));
+    CHECK(m->setRam(os == "1.0C" ? savedRam() : savedRam387()));
     m->powerOn();
     m->run(4000 * kMs);
     CHECK(shows(*m, "ProgramMode"));

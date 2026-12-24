@@ -1,4 +1,6 @@
-// OS v1.0C running on the whole machine.
+// The OS running on the whole machine.
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <string>
 
@@ -183,4 +185,42 @@ TEST(fw_leds_follow_mode) {
     press(*m, Button::Setup);
     m->run(300 * kMs);
     CHECK_EQ(m->scanner.leds(), 2);
+}
+
+TEST(fw387_reaches_program_page) {
+    std::vector<uint8_t> ram[2];
+    for (auto& r : ram) {
+        auto m = firmwareMachine("3.87C");
+        if (!m) return;
+        CHECK(hardReset(*m));
+        CHECK(m->clocks() < 75'000 * kMs);
+        CHECK(m->lcd.line(3).find("  1 3rd World Order") != std::string::npos);
+        r = m->ram();
+    }
+    CHECK(ram[0] == ram[1]);
+}
+
+TEST(fw387_options) {
+    auto m = running("3.87C");
+    if (!m) return;
+    press(*m, Button::Master);
+    m->run(300 * kMs);
+    CHECK(shows(*m, "Samples:65536K") && shows(*m, "Memory:761K"));
+}
+
+TEST(fw387_warm_start) {
+    auto m = firmwareMachine("3.87C");
+    if (!m) return;
+    CHECK(m->setRam(savedRam387()));
+    m->powerOn();
+    m->run(4000 * kMs);
+    CHECK(m->lcd.line(3).find("  1 3rd World Order") != std::string::npos);
+    const uint8_t note[] = {0x90, 60, 100};
+    CHECK(m->midi(note, 3));
+    double peak = 0, out[480][8];
+    for (int i = 0; i < 100; ++i) {
+        m->render(out, 480);
+        for (const auto& f : out) peak = std::max({peak, std::fabs(f[0]), std::fabs(f[1])});
+    }
+    CHECK(peak > .05 && peak < 2);
 }

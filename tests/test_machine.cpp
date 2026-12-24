@@ -44,7 +44,9 @@ TEST(machine_map_and_swap) {
     CHECK_EQ(m->read16(0), 0x1234);
     CHECK_EQ(m->read8(1), 0x34);
     CHECK_EQ(read32(*m, 0x100000), 0x00020000u);
-    m->write8(0x7E0001, 0x20);
+    m->write8(0x7E0001, 0x20);  // only power-on takes the swap back
+    CHECK_EQ(m->read16(0), 0x1234);
+    m->powerOn();
     CHECK_EQ(m->read16(0), 0x0002);
 }
 
@@ -52,6 +54,9 @@ TEST(machine_setup_rom) {
     auto m = firmwareMachine();
     if (!m) return;
     CHECK_EQ(read32(*m, 0x280000), 0x53524F4Du);  // "SROM"
+    const uint32_t last = read32(*m, 0x2BFFFC);
+    for (uint32_t a = 0x200000; a < 0x300000; a += 0x40000)
+        CHECK(read32(*m, a) == 0x53524F4Du && read32(*m, a + 0x3FFFC) == last);
 }
 
 TEST(machine_devices) {
@@ -68,8 +73,9 @@ TEST(machine_devices) {
     CHECK_EQ(m->read16(0x680012), 0);
     CHECK_EQ(m->read8(0x720001), 0x80);          // floppy controller ready
     CHECK_EQ(m->read8(0x780009), 0);
+    CHECK_EQ(m->read8(0x7C0003), 0xFF);          // no sampling option
     CHECK_EQ(m->read16(0xA00000), 0xFFFF);
-    CHECK_EQ(seen.size(), 9u);
+    CHECK_EQ(seen.size(), 10u);
     CHECK(seen[3].write && seen[3].addr == 0x600012 && seen[3].value == 0xBEEF && seen[3].size == 2);
 }
 
@@ -98,6 +104,63 @@ TEST(machine_ram_size) {
     m->powerOn();
     const std::vector<uint8_t> after = m->ram();
     CHECK(std::equal(ram.begin(), ram.begin() + 0x40000, after.begin()));  // battery RAM survives power-on
+}
+
+TEST(machine_pram) {
+    std::string err;
+    auto m = k2::Machine::create(blankRoms(), err);
+    m->powerOn();  // the CPU's registers are at $FFFC00
+    CHECK_EQ(m->ram().size(), 0x42000u);
+    m->write8(0x400000, 0x12);
+    m->write16(0x4BFFFE, 0x3456);
+    m->write16(0x4C0000, 0x789A);
+    CHECK_EQ(m->read8(0x400000), 0x12);
+    CHECK_EQ(m->read16(0x4BFFFE), 0x3456);
+    CHECK_EQ(m->read16(0x4C0000), 0xFFFF);
+    const std::vector<uint8_t> ram = m->ram();
+    CHECK_EQ(ram.size(), 0x42000u + 0xC0000u);
+    CHECK(ram[0x42000] == 0x12 && ram.back() == 0x56);
+    m->write16(0xFFFC0C, 0x4000);  // the registers move over it
+    m->write16(0x400004, 0x0707);
+    CHECK_EQ(m->ram()[0x42004], 0);
+    CHECK(m->setRam(std::vector<uint8_t>(0x42000)));
+    CHECK_EQ(m->ram().size(), 0x42000u);
+    CHECK(m->setRam(ram));
+    CHECK(m->ram() == ram);
+}
+
+TEST(machine_sample_ram) {
+    std::string err;
+    k2::Roms r = blankRoms();
+    r.pcm[0][0] = 0x43;
+    r.pcm[1][0] = 0x21;
+    auto m = k2::Machine::create(r, err);
+    m->powerOn();
+    const int16_t* ram = m->samples();
+    const auto bank = [&](int b) { m->write8(0x7E0001, uint8_t(0xE0 | b)); };
+    const uint32_t before = m->sampleWrites();
+    bank(8);
+    m->write16(0x800000, 0x1234);
+    CHECK_EQ(ram[0], 0x1234);
+    CHECK_EQ(m->read16(0x800000), 0x1234);
+    CHECK_EQ(m->read8(0x800001), 0x34);
+    m->write8(0x800001, 0x99);
+    m->write8(0x800002, 0x77);
+    CHECK_EQ(ram[0], 0x1299);
+    CHECK_EQ(ram[1], 0x7700);
+    CHECK_EQ(m->sampleWrites() - before, 3u);
+    bank(9);
+    CHECK_EQ(m->read16(0x800000), 0);
+    bank(15);
+    m->write16(0xFFFBFE, 0x5678);
+    CHECK_EQ(ram[(32u << 20) - 0x201], 0x5678);
+    bank(4);  // the sample ROM
+    CHECK_EQ(m->read16(0x800000), 0x4321);
+    m->write16(0x800000, 0x1111);
+    CHECK_EQ(m->read16(0x800000), 0x4321);
+    bank(6);  // an expansion ROM, not fitted
+    CHECK_EQ(m->read16(0x800000), 0xFFFF);
+    CHECK_EQ(m->sampleWrites() - before, 4u);
 }
 
 TEST(machine_same_in_any_slices) {

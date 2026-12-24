@@ -10,6 +10,8 @@ const char* romName(const std::vector<uint8_t>& file) {
     } known[] = {
         {"eng_hi", 0x80000, 0x825615BBF620FFB7u},
         {"eng_lo", 0x80000, 0x4F9ECFA6E43C46C5u},
+        {"eng387_hi", 0x80000, 0xFA1F1AB7CB24FAB8u},
+        {"eng387_lo", 0x80000, 0xD637CD2A662A62D3u},
         {"su_hi", 0x20000, 0x36B8C74E720C1D6Eu},
         {"su_lo", 0x20000, 0x86087D19DC1C99B5u},
         {"lcd_font", 0x400, 0xD6892BF6D227E4D1u},
@@ -35,9 +37,10 @@ const char* romName(const std::vector<uint8_t>& file) {
     return nullptr;
 }
 
-std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name) {
-    if (name == "eng_hi") return &roms.engHi;
-    if (name == "eng_lo") return &roms.engLo;
+std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {
+    const std::string eng = os == "3.87C" ? "eng387" : "eng";
+    if (name == eng + "_hi") return &roms.engHi;
+    if (name == eng + "_lo") return &roms.engLo;
     if (name == "su_hi") return &roms.setupHi;
     if (name == "su_lo") return &roms.setupLo;
     if (name == "lcd_font") return &roms.font;

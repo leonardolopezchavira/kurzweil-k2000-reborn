@@ -23,7 +23,8 @@ bool save(const juce::File& file, const Bytes& data) {  // whole or not at all
 // Every file in the folder and one level below, whatever its name. Returns the names of the ROMs not found.
 juce::StringArray findRoms(const juce::File& folder, k2::Roms& roms) {
     juce::StringArray missing;
-    for (const char* name : k2::app::kRomNames) missing.add(name);
+    for (const char* name : k2::app::kRomNames)
+        if (k2::app::romSlot(roms, name)) missing.add(name);
     if (!folder.isDirectory()) return missing;
     auto files = folder.findChildFiles(juce::File::findFiles, false);
     for (const auto& below : folder.findChildFiles(juce::File::findDirectories, false))
@@ -33,7 +34,7 @@ juce::StringArray findRoms(const juce::File& folder, k2::Roms& roms) {
         if (size > 0x100000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
         Bytes data = load(f);
         if (const char* name = k2::app::romName(data)) {
-            *k2::app::romSlot(roms, name) = std::move(data);
+            if (auto* slot = k2::app::romSlot(roms, name)) *slot = std::move(data);
             missing.removeString(name);
         }
         if (missing.isEmpty()) break;
