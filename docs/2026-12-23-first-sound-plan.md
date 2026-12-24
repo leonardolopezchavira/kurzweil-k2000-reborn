@@ -18,7 +18,7 @@
 - One clock: everything advances from the CPU's cycle count. A render is identical at any block size, and on MSVC and GCC.
 - **Two replaceable spots**, each in one function: how levels move between OS writes, and the sample chip's interpolation filter.
 - No ROMs, manuals, recordings or ROM-derived listings in git. Checksums and hashes of results are allowed.
-- MAME code is never copied. TS Reborn (`C:\Users\abart\Desktop\Ensoniq TS`) is read only.
+- MAME code is never copied. The TS Reborn folder is read only.
 - C++17, no compiler extensions, no warnings with `/W4` and `-Wall -Wextra`. Must build with MSVC x64 and with GCC under WSL.
 - Where the OS and Python disagree, the OS's numbers win and `NOTES.md` is corrected. Notes keep the split: proven, inferred, open.
 - Work on branch `first-sound`. Commit messages carry no attribution lines. Nothing is pushed.
@@ -39,7 +39,7 @@ Seen on 2026-12-23 in the OS's own writes, unless a source is named. Voice `n` i
 
 | Offset | Meaning |
 |---|---|
-| +0, +4, +8 | loop, end, start: 32-bit word addresses, high word first. End is included in the loop |
+| +0, +4, +8 | start, end, loop (corrected while building; planned the other way round): 32-bit word addresses, high word first. End is included in the loop |
 | +$12 | playback rate, 1.15 fixed point (`$8000` = 1.0). Slo Solo Strings, key 60: `$4D0A`, Python 19721.75 |
 | +$16 | bit 0 = run; bits 2-1 = mode: normal, reverse, bidirectional, noise (NOTES, playback modes); bit 5 = half of a stereo pair |
 

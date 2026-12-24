@@ -133,18 +133,27 @@ TEST(snd_too_many_notes) {
 TEST(snd_broken_midi) {
     auto m = playing(98);
     if (!m) return;
-    send(*m, {60, 100, 3, 0x90, 60});
-    m->run(100 * kMs);
+    const auto silentThenPlays = [&] {
+        CHECK(rms(mix(render(*m, 1)), 0, 0, 1) < 1e-4);  // or the check below would hear something else
+        send(*m, {0x90, 60, 100});
+        CHECK(rms(mix(render(*m, 1)), 0, .5, 1) > .01);
+        send(*m, {0x80, 60, 64});
+        m->run(5000 * kMs);
+    };
+    send(*m, {60, 100, 3, 0x90, 60});  // stray data, half a note
+    silentThenPlays();
+    std::vector<uint8_t> endless(1000, 0x11);  // SysEx without an end
+    endless[0] = 0xF0;
+    CHECK(m->midi(endless.data(), 1000));
+    silentThenPlays();
     Draws draw;
-    std::vector<uint8_t> noise(1024);
-    for (uint8_t& b : noise) b = uint8_t(uint32_t(draw.next()) >> 24);
-    CHECK(m->midi(noise.data(), 1024));
-    m->run(5000 * kMs);
-    send(*m, {0xF7, 0xB0, 123, 0, 0xB0, 121, 0, 0xB0, 7, 127});
+    for (uint8_t& b : endless) b = uint8_t(uint32_t(draw.next()) >> 24);  // leaves notes on
+    CHECK(m->midi(endless.data(), 1000));
+    m->run(2000 * kMs);
+    m->powerOn();
+    m->run(3000 * kMs);
     choose(*m, 98);
-    m->run(4000 * kMs);
-    send(*m, {0x90, 60, 100});
-    CHECK(rms(mix(render(*m, 1)), 0, .5, 1) > .01);
+    silentThenPlays();
 }
 
 TEST(snd_hash) {  // changes only with the sound; the same on every compiler

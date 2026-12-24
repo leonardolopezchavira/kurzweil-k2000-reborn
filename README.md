@@ -11,6 +11,9 @@ Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
     cmake -S . -B build-msvc -G "Visual Studio 17 2022" -A x64
     cmake --build build-msvc --config Release
     build-msvc\Release\k2_tests.exe
+    python tests/check_k2emu.py build-msvc/Release/k2emu.exe roms k2.nv
+
+The last one needs a saved memory file, made below.
 
 Try it: `build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen` goes from blank memory to the
 program page. Add `--ram-out k2.nv` to keep the memory, then hear the vibes program:

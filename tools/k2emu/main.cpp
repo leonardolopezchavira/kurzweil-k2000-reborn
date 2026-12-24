@@ -155,7 +155,12 @@ int main(int argc, char** argv) {
             f.write(reinterpret_cast<const char*>(m->ram().data()), std::streamsize(m->ram().size()));
             if (!f.flush()) return fail(std::string("cannot write ") + argv[i]);
         } else if (opt == "--run") {
-            run(std::strtoull(argv[++i], nullptr, 10));
+            const std::string ms = argv[++i];
+            if (ms.empty() || ms.size() > 9 || ms.find_first_not_of("0123456789") != std::string::npos) {
+                std::fprintf(stderr, "k2emu: --run %s: expected milliseconds, up to 999999999\n", ms.c_str());
+                return 2;
+            }
+            run(std::strtoull(ms.c_str(), nullptr, 10));
         } else if (opt == "--press") {
             const std::string name = argv[++i];
             char* end = nullptr;
@@ -210,6 +215,9 @@ int main(int argc, char** argv) {
     }
     if (log) std::fclose(log);
     if (wav.isOpen() && !wav.close()) return fail("the WAV file could not be written");
+    if (m && m->calvin.unsupported())
+        std::fprintf(stderr, "k2emu: %u voices were silent: their playback mode (reverse, bidirectional or noise) isn't built yet\n",
+                     unsigned(m->calvin.unsupported()));
     if (argc < 2) std::fputs(kUsage, stderr);
     return argc < 2 ? 2 : 0;
 }
