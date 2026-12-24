@@ -21,12 +21,12 @@ TEST(scanner_power_up) {
     CHECK(drain(s) == (Bytes{0xB1, 0x14, 0x45, 0xB1, 0x15, 0x14}));
 }
 
-TEST(scanner_button) {
+TEST(scanner_button) {  // the third byte is $7F for both: the HARD RESET menu drops a release without it (ROM $770AA)
     k2::Scanner s;
     drain(s);
     s.button(0x0D, true);
     s.button(0x0D, false);
-    CHECK(drain(s) == (Bytes{0x91, 0x0D, 0x7F, 0x81, 0x0D, 0x00}));
+    CHECK(drain(s) == (Bytes{0x91, 0x0D, 0x7F, 0x81, 0x0D, 0x7F}));
 }
 
 TEST(scanner_wheel) {
@@ -61,4 +61,11 @@ TEST(scanner_hears) {
     CHECK_EQ(h.size(), 4096u);
     CHECK_EQ(h.front(), (904 * 7) & 0xFF);
     CHECK_EQ(h.back(), (4999 * 7) & 0xFF);
+}
+
+TEST(scanner_answers) {  // the OS repeats D2 00, B1 03 00, B1 03 7F every second until a B1 message comes (ROM $1556-$1586)
+    k2::Scanner s;
+    drain(s);
+    for (uint8_t b : Bytes{0xD2, 0x00, 0xB1, 0x03, 0x00, 0x03, 0x7F}) s.fromOs(b);
+    CHECK(drain(s) == (Bytes{0xB1, 0x14, 0x45, 0xB1, 0x15, 0x14}));
 }

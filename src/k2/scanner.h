@@ -18,11 +18,13 @@ public:
     std::vector<uint8_t> heard() const;    // the last 4096 bytes from the OS, effects SysEx included
 
 private:
+    void report();  // battery and version
     void send(uint8_t a, uint8_t b, uint8_t c);  // a message that doesn't fit is dropped whole
 
     std::array<uint8_t, 1024> queue_{};
     std::array<uint8_t, 4096> heard_{};
     uint32_t in_, out_, heardCount_;
+    uint8_t last_;  // the previous byte from the OS
 };
 
 }  // namespace k2
