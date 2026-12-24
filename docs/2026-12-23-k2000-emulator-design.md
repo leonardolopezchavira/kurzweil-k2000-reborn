@@ -97,7 +97,7 @@ theory in section 5), `decode/NOTES.md`. "Inferred" means the OS code fits the n
 | block 0 / block 1 | ROM and battery RAM, exchanged by the swap bit in `$7E0001`; OS linked at `$100000` | start-up code, manual 4.14.11 |
 | `$FFFC00`, moved to `$400000` | 68301 internal registers | start-up code `$00`-`$CC` |
 | `$280000` | setup ROM: the 199 factory programs and the setups | OS table at `$3F260`; header `SROM` |
-| `$5F0000` | sample chip: `$20` bytes a voice (addresses, start, pitch); `$5F0402` bit 6 = ready | seen in the boot test; `$435AC` |
+| `$5F0000` | sample chip: `$20` bytes a voice: +0 start, +4 end, +8 loop, +$12 pitch, +$16 go and mode; `$5F0402` bit 6 = ready | proven by comparison, `NOTES.md`; `$435AC` |
 | `$600000`, `$600300` | DSP chip 1 window and control | `$789FC`, `$43626` |
 | `$680000`, `$680300`-`$680308` | DSP chip 2 window and control | same |
 | `$700001` / `$700003` | LCD data / command: **T6963C** (inferred: status bits 0, 1, 3; commands `$24`, `$B0`, `$B2`) | `$237E`-`$24D0` |
@@ -116,16 +116,16 @@ theory in section 5), `decode/NOTES.md`. "Inferred" means the OS code fits the n
 - **Setup ROM.** The boot test showed that v1.0C has its own 199 factory programs in the engine ROM (`$C608C`).
   They replace the setup ROM's programs of the same numbers, so v1.0C never shows the v12ts programs. This
   explains the manual's empty setup sockets. v3.87C is expected to use the setup ROM; not yet tested. The Python version
-  plays v12ts, so stage 2 points it at the built-in bank to compare like with like.
+  plays v12ts by default; `Synth(bank="v1.0C")` gives it the built-in bank to compare like with like.
 - **Sound-chip self-tests.** They sit in the engine ROM, not the setup ROM. The manual calls version 0.4,
   the one in OS v1.0C, unreliable, and `NOTES.md` has not reproduced its checksums. OS v3.87C has version
   2.1.15. Passing that one is a useful extra check, never a condition for a stage.
 - `decode/oracle.py` already runs parts of the OS in an emulator, so its code for envelopes, LFOs and
   FUNs is known to run outside the hardware.
 
-**Not known yet:** the sample chip's address and pitch registers, how it reports that a voice has ended,
-and what the unidentified ports do. The OS code that writes and reads
-them is the first source. The diagnostics in the same ROM and the later OS versions are the second.
+**Voice end:** the sample chip doesn't report it. The OS counts the envelope and mutes the voice itself.
+**Not known yet:** what the unidentified ports do. The OS code that writes and reads them is the first source.
+The diagnostics in the same ROM and the later OS versions are the second.
 
 ## 8. Stages
 
@@ -137,7 +137,7 @@ Each stage gets its own plan, and stops for the user at its end.
    prints the screen, showing a factory program's name; a button press changes the program; two runs are
    identical. **No-go:** the OS waits for a hardware answer that its own code, the manual, the diagnostics
    and later OS versions don't explain. The user then decides between more digging and approach B.
-2. **One program.** MIDI in, sample chip, Hobbes, output. **Done:** one stereo and one filtered factory
+2. **One program** (built 2026-12-23, waiting for the user's ears; 6 % of a core with 1 voice, 42 % with 24)**.** MIDI in, sample chip, Hobbes, output. **Done:** one stereo and one filtered factory
    program play from the OS's own writes. The OS's per-tick coefficients match `voice.py`'s, or each
    difference is explained. The user accepts them by ear.
 3. **All programs and effects.** **Done:** all 199 render without errors, are compared with the Python

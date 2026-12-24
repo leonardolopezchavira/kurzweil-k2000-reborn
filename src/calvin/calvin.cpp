@@ -68,9 +68,9 @@ void Calvin::write(uint32_t offset, uint16_t value) {
 
 void Calvin::begin(Voice& v, const uint16_t* reg) {
     const auto address = [reg](int i) { return uint32_t(reg[i]) << 16 | reg[i + 1]; };
-    v.loop = address(0);
+    v.start = address(0);
     v.end = address(2);
-    v.start = address(4);
+    v.loop = address(4);
     v.position = uint64_t(v.start) << 32;
     v.looped = false;
     const int mode = reg[11] >> 1 & 3;  // ponytail: reverse, bidirectional and noise are silent until stage 3

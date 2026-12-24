@@ -21,9 +21,9 @@ struct Player {
     void start(int voice, uint32_t start, uint32_t loop, uint32_t end, int rate, int run = 1) {
         c.write(uint32_t(voice * 32 + 0x16), 0);
         c.write(uint32_t(voice * 32 + 0x12), uint16_t(rate));
-        address(voice, 8, start);
+        address(voice, 0, start);
         address(voice, 4, end);
-        address(voice, 0, loop);
+        address(voice, 8, loop);
         c.write(uint32_t(voice * 32 + 0x16), uint16_t(run));
     }
     std::vector<int32_t> play(int voice, int count) {
