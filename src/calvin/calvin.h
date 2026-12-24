@@ -1,0 +1,36 @@
+#pragma once
+// The "Calvin" sample chip: 24 voices reading 16-bit words from sample ROM. Registers: decode/NOTES.md (SOUND FROM THE OS).
+#include <cstdint>
+#include <vector>
+
+namespace k2 {
+
+class Calvin {
+public:
+    static constexpr int kVoices = 24, kRamp = 480;  // kRamp: samples from one playback rate to the next
+    explicit Calvin(std::vector<int16_t> rom);
+    void reset();
+    void write(uint32_t offset, uint16_t v);  // offset 0..0xFFFF, even
+    uint16_t read(uint32_t offset) const;     // what was written; bit 6 of $402 (ready) always set
+    void sample(int32_t out[kVoices]);        // one 48 kHz sample, full scale = 2^31, 6 dB below the ROM's level
+    uint32_t unsupported() const { return unsupported_; }  // voices started in a mode other than normal
+
+private:
+    struct Voice {
+        bool running, sounding, looped;
+        uint32_t loop, end, start;
+        uint64_t position;      // words, 32.32
+        int64_t from, to, rate;  // words per sample, 32.32
+        int step;
+    };
+    int32_t interpolate(const Voice& v) const;
+    void begin(Voice& v, const uint16_t* reg);
+
+    std::vector<int16_t> rom_;
+    std::vector<int32_t> filter_;
+    std::vector<uint16_t> words_;
+    Voice voices_[kVoices];
+    uint32_t unsupported_;
+};
+
+}  // namespace k2

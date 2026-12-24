@@ -26,7 +26,7 @@ add_library(ens_m68k STATIC src/m68k/m68k_decode.cpp src/m68k/m68k_cpu.cpp src/m
 target_link_libraries(ens_m68k PUBLIC ens_common)
 
 # The sound chips.
-add_library(k2_sound STATIC src/hobbes/microcode.cpp src/hobbes/hobbes.cpp)
+add_library(k2_sound STATIC src/hobbes/microcode.cpp src/hobbes/hobbes.cpp src/calvin/calvin.cpp)
 target_link_libraries(k2_sound PUBLIC ens_common)
 
 # The K2000 around it.

@@ -1,0 +1,176 @@
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "calvin/calvin.h"
+#include "check.h"
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+
+struct Player {
+    k2::Calvin c;
+    int32_t out[24];
+
+    explicit Player(std::vector<int16_t> rom) : c(std::move(rom)) {}
+    void address(int voice, int at, uint32_t v) {
+        c.write(uint32_t(voice * 32 + at), uint16_t(v >> 16));
+        c.write(uint32_t(voice * 32 + at + 2), uint16_t(v));
+    }
+    void start(int voice, uint32_t start, uint32_t loop, uint32_t end, int rate, int run = 1) {
+        c.write(uint32_t(voice * 32 + 0x16), 0);
+        c.write(uint32_t(voice * 32 + 0x12), uint16_t(rate));
+        address(voice, 8, start);
+        address(voice, 4, end);
+        address(voice, 0, loop);
+        c.write(uint32_t(voice * 32 + 0x16), uint16_t(run));
+    }
+    std::vector<int32_t> play(int voice, int count) {
+        std::vector<int32_t> v;
+        for (int i = 0; i < count; ++i) {
+            c.sample(out);
+            v.push_back(out[voice]);
+        }
+        return v;
+    }
+};
+
+std::vector<int16_t> sine(int words, double period) {
+    std::vector<int16_t> v;
+    for (int i = 0; i < words; ++i) v.push_back(int16_t(std::lround(20000 * std::sin(2 * kPi * i / period))));
+    return v;
+}
+
+int32_t peak(const std::vector<int32_t>& v) {
+    int32_t p = 0;
+    for (int32_t x : v) p = std::max(p, std::abs(x));
+    return p;
+}
+
+}  // namespace
+
+TEST(calvin_constant) {
+    Player p(std::vector<int16_t>(1000, 10000));
+    p.start(5, 0, 0, 999, 0x8000);
+    p.play(5, 100);
+    CHECK(std::abs(p.out[5] - 10000 * 32768) < 65536);
+    for (int n = 0; n < 24; ++n)
+        if (n != 5) CHECK_EQ(p.out[n], 0);
+}
+
+TEST(calvin_stopped) {
+    Player p(std::vector<int16_t>(1000, 10000));
+    p.start(0, 0, 0, 999, 0x8000, 0);
+    CHECK_EQ(peak(p.play(0, 50)), 0);
+    CHECK_EQ(p.c.read(0x12), 0x8000);
+    CHECK_EQ(p.c.read(0x06), 999);
+    CHECK(p.c.read(0x402) & 0x40);
+    p.c.write(0x16, 1);
+    CHECK(peak(p.play(0, 50)) > 0);
+    p.c.write(0x16, 0);
+    CHECK_EQ(peak(p.play(0, 50)), 0);
+}
+
+TEST(calvin_loop_length) {
+    Player p(sine(100, 100));
+    p.start(0, 0, 0, 99, 0x8000);
+    const auto v = p.play(0, 500);
+    for (size_t i = 150; i < 400; ++i) CHECK_EQ(v[i], v[i + 100]);
+}
+
+TEST(calvin_rate) {
+    for (const auto& [rate, period] : {std::pair<int, size_t>{0x4000, 200}, {0xFFFF, 50}}) {
+        Player p(sine(100, 100));
+        p.start(0, 0, 0, 99, rate);
+        const auto v = p.play(0, 900);
+        for (size_t i = 250; i < 600; ++i) CHECK(std::abs(v[i] - v[i + period]) < peak(v) / 100);
+    }
+}
+
+TEST(calvin_clean) {
+    Player p(sine(40000, 40));
+    p.start(0, 0, 0, 39999, 0x4D0A);
+    const auto v = p.play(0, 4000);
+    double error = 0;
+    for (int i = 100; i < 4000; ++i)
+        error = std::max(error, std::abs(v[size_t(i)] / 32768. - 20000 * std::sin(2 * kPi * i * 0x4D0A / 32768. / 40)));
+    CHECK(error < 20000 * .001);  // -60 dB
+}
+
+TEST(calvin_start_after_loop_start) {
+    std::vector<int16_t> rom(1000);
+    for (int i = 0; i < 1000; ++i) rom[size_t(i)] = int16_t(i * 20);
+    for (uint32_t start : {100u, 700u}) {  // before the loop, and inside it
+        Player p(rom);
+        p.start(0, start, 500, 899, 0x8000);
+        const auto v = p.play(0, 1500);
+        const auto word = [&](size_t i) { return double(v[i]) / 32768 / 20; };
+        CHECK(std::abs(word(50) - (start + 50)) < 1);
+        const size_t wrap = 900 - start;
+        CHECK(std::abs(word(wrap + 50) - 550) < 1);
+        CHECK(std::abs(word(wrap + 450) - 550) < 1);
+    }
+}
+
+TEST(calvin_one_shot) {
+    std::vector<int16_t> rom(200, 3000);
+    rom.back() = 5000;
+    Player p(rom);
+    p.start(0, 0, 199, 199, 0x8000);
+    p.play(0, 400);
+    CHECK(std::abs(p.out[0] - 5000 * 32768) < 65536);
+}
+
+TEST(calvin_restart) {
+    Player p(sine(1000, 77));
+    p.start(0, 3, 500, 999, 0x5123);
+    const auto a = p.play(0, 3000);
+    p.start(0, 3, 500, 999, 0x5123);
+    CHECK(a == p.play(0, 3000));
+    p.c.write(0x16, 1);  // still running: no new start
+    CHECK(a != p.play(0, 3000));
+}
+
+TEST(calvin_rate_glides) {
+    // A ramp of words shows the position: after n samples from rate a to b it has moved by the sum of the rates.
+    std::vector<int16_t> rom(20000);
+    for (size_t i = 0; i < rom.size(); ++i) rom[i] = int16_t(i);
+    Player p(rom);
+    p.start(0, 0, 0, 19999, 0x4000);
+    const auto at = [&] { return p.out[0] / 32768.; };
+    p.play(0, 101);
+    CHECK(std::abs(at() - 50) < .1);
+    p.c.write(0x12, 0x8000);
+    p.play(0, 240);
+    const double half = at();
+    CHECK(std::abs(half - (50 + 240 * .625)) < 1);  // .5 to .75
+    p.play(0, 240);
+    CHECK(std::abs(at() - half - 240 * .875) < 1);  // .75 to 1
+    const double full = at();
+    p.play(0, 1000);
+    CHECK(std::abs(at() - full - 1000) < 1);
+}
+
+TEST(calvin_bad_addresses) {
+    const uint32_t bad[][3] = {{0, 0, 1000}, {0, 500, 400}, {500, 0, 400}, {0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF}, {0, 0, 0x80000000}};
+    for (const auto& b : bad) {
+        Player p(std::vector<int16_t>(1000, 10000));
+        p.start(0, b[0], b[1], b[2], 0xFFFF);
+        CHECK_EQ(peak(p.play(0, 3000)), 0);
+    }
+    Player edge(std::vector<int16_t>(1000, 10000));
+    edge.start(0, 999, 999, 999, 0xFFFF);
+    CHECK(peak(edge.play(0, 100)) > 0);
+}
+
+TEST(calvin_other_modes) {
+    Player p(std::vector<int16_t>(1000, 10000));
+    for (int mode : {3, 5, 7}) {
+        p.start(0, 0, 0, 999, 0x8000, mode);
+        CHECK_EQ(peak(p.play(0, 100)), 0);
+    }
+    CHECK_EQ(p.c.unsupported(), 3);
+    p.c.reset();
+    CHECK_EQ(p.c.unsupported(), 0);
+}
