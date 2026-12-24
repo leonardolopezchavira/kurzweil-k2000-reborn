@@ -2,7 +2,8 @@
 
 An emulator of the Kurzweil K2000 that runs its original operating system. Early work: the OS boots headless.
 
-ROMs are not included. `python tools/get_roms.py <folder with your ROM dumps>` copies the files it needs to `roms/`.
+ROMs are not included. `python tools/get_roms.py <folder with your ROM dumps>` copies the files it needs to `roms/`:
+engine and setup ROMs, the display font and the eight sample ROMs.
 
 Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
 

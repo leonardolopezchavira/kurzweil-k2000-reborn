@@ -16,8 +16,10 @@ inline std::vector<uint8_t> readFile(const std::string& path) {
 }
 
 inline k2::Roms loadRoms(const std::string& dir) {
-    return {readFile(dir + "/eng_hi.bin"), readFile(dir + "/eng_lo.bin"), readFile(dir + "/su_hi.bin"),
-            readFile(dir + "/su_lo.bin"), readFile(dir + "/lcd_font.bin")};
+    k2::Roms r{readFile(dir + "/eng_hi.bin"), readFile(dir + "/eng_lo.bin"), readFile(dir + "/su_hi.bin"),
+               readFile(dir + "/su_lo.bin"), readFile(dir + "/lcd_font.bin"), {}};
+    for (size_t i = 0; i < 8; ++i) r.pcm[i] = readFile(dir + "/pcm" + char('1' + i / 2) + (i & 1 ? "l" : "h") + ".bin");
+    return r;
 }
 
 inline std::vector<uint8_t> engineImage(const k2::Roms& r) {
@@ -58,6 +60,7 @@ inline std::vector<std::array<std::array<int, 2>, 4>> romAlgorithms(const k2::Ro
 
 #ifdef K2_ROM_DIR
 #include "check.h"
+#include "k2/buttons.h"
 
 // A powered-on machine with the real ROMs, or null: "skip" when there are no ROM files at all, a failed test
 // when some are missing or wrong.
@@ -75,6 +78,57 @@ inline std::unique_ptr<k2::Machine> firmwareMachine() {
         std::printf("  FAIL %s\n", err.c_str());
         ++ens_test::failures();
     }
+    return m;
+}
+
+using k2::Button;
+
+constexpr uint64_t kMs = 16'000;
+
+inline bool shows(const k2::Machine& m, const char* text) { return m.screen().find(text) != std::string::npos; }
+
+// Runs until the program page has settled, 180 s of machine time at most; false if it never shows.
+inline bool toProgramPage(k2::Machine& m) {
+    for (int i = 0; i < 180; ++i) {
+        m.run(1000 * kMs);
+        if (!shows(m, "ProgramMode")) continue;
+        m.run(1000 * kMs);
+        return true;
+    }
+    return false;
+}
+
+inline void press(k2::Machine& m, k2::Button b) {
+    const auto code = uint8_t(b);
+    m.scanner.button(code, true);
+    m.run(100 * kMs);
+    m.scanner.button(code, false);
+    m.run(200 * kMs);
+}
+
+inline bool hardReset(k2::Machine& m) {
+    m.run(3000 * kMs);
+    press(m, Button::Enter);
+    return toProgramPage(m);
+}
+
+// Battery RAM right after a hard reset, made once.
+inline const std::vector<uint8_t>& savedRam() {
+    static const std::vector<uint8_t> ram = [] {
+        auto m = firmwareMachine();
+        return m && hardReset(*m) ? m->ram() : std::vector<uint8_t>{};
+    }();
+    return ram;
+}
+
+// A machine on its program page, started from saved battery RAM.
+inline std::unique_ptr<k2::Machine> running() {
+    auto m = firmwareMachine();
+    if (!m) return m;
+    CHECK(m->setRam(savedRam()));
+    m->powerOn();
+    m->run(4000 * kMs);
+    CHECK(shows(*m, "ProgramMode"));
     return m;
 }
 #endif

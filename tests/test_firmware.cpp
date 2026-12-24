@@ -3,50 +3,9 @@
 #include <string>
 
 #include "check.h"
-#include "k2/buttons.h"
 #include "k2_firmware.h"
 
 namespace {
-
-using k2::Button;
-
-constexpr uint64_t kMs = 16'000;
-
-bool shows(const k2::Machine& m, const char* text) { return m.screen().find(text) != std::string::npos; }
-
-// Runs until the program page has settled, 180 s of machine time at most; false if it never shows.
-bool toProgramPage(k2::Machine& m) {
-    for (int i = 0; i < 180; ++i) {
-        m.run(1000 * kMs);
-        if (!shows(m, "ProgramMode")) continue;
-        m.run(1000 * kMs);
-        return true;
-    }
-    return false;
-}
-
-void press(k2::Machine& m, k2::Button b) {
-    const auto code = uint8_t(b);
-    m.scanner.button(code, true);
-    m.run(100 * kMs);
-    m.scanner.button(code, false);
-    m.run(200 * kMs);
-}
-
-bool hardReset(k2::Machine& m) {
-    m.run(3000 * kMs);
-    press(m, Button::Enter);
-    return toProgramPage(m);
-}
-
-// Battery RAM right after a hard reset, made once.
-const std::vector<uint8_t>& savedRam() {
-    static const std::vector<uint8_t> ram = [] {
-        auto m = firmwareMachine();
-        return m && hardReset(*m) ? m->ram() : std::vector<uint8_t>{};
-    }();
-    return ram;
-}
 
 // The program list on the page: the name shown next to a program number, or "".
 std::string listedName(const k2::Machine& m, int number) {
@@ -66,17 +25,6 @@ bool inFactoryBank(k2::Machine& m, const std::string& text) {
     std::string rom;
     for (uint32_t a = 0x1C608C; a < 0x200000; ++a) rom += char(m.read8(a));
     return rom.find(text) != std::string::npos;
-}
-
-// A machine on its program page, started from saved battery RAM.
-std::unique_ptr<k2::Machine> running() {
-    auto m = firmwareMachine();
-    if (!m) return m;
-    CHECK(m->setRam(savedRam()));
-    m->powerOn();
-    m->run(4000 * kMs);
-    CHECK(shows(*m, "ProgramMode"));
-    return m;
 }
 
 // The selected program is on the fourth line of the page.

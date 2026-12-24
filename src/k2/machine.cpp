@@ -6,10 +6,10 @@ namespace k2 {
 
 namespace {
 
-constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024;
+constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024, kPcm = 0x100000;
 constexpr size_t kRamSize = 0x40000;         // 256 KB, repeating within its block
 constexpr uint64_t kSerialByte = 5120;       // clocks per byte at 31,250 baud
-constexpr int kScannerChannel = 1;
+constexpr int kMidiChannel = 0, kScannerChannel = 1;
 
 std::vector<uint8_t> interleave(const std::vector<uint8_t>& hi, const std::vector<uint8_t>& lo) {
     std::vector<uint8_t> v(hi.size() * 2);
@@ -17,6 +17,14 @@ std::vector<uint8_t> interleave(const std::vector<uint8_t>& hi, const std::vecto
         v[2 * i] = hi[i];
         v[2 * i + 1] = lo[i];
     }
+    return v;
+}
+
+std::vector<int16_t> words(const std::array<std::vector<uint8_t>, 8>& pcm) {
+    std::vector<int16_t> v;
+    v.reserve(4 * kPcm);
+    for (size_t chip = 0; chip < 8; chip += 2)
+        for (size_t i = 0; i < kPcm; ++i) v.push_back(int16_t(pcm[chip][i] << 8 | pcm[chip + 1][i]));
     return v;
 }
 
@@ -32,7 +40,10 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
     const struct { const char* name; const std::vector<uint8_t>& data; size_t size; } files[] = {
         {"eng_hi.bin", r.engHi, kEngineHalf}, {"eng_lo.bin", r.engLo, kEngineHalf},
         {"su_hi.bin", r.setupHi, kSetupHalf}, {"su_lo.bin", r.setupLo, kSetupHalf},
-        {"lcd_font.bin", r.font, kFont}};
+        {"lcd_font.bin", r.font, kFont},
+        {"pcm1h.bin", r.pcm[0], kPcm}, {"pcm1l.bin", r.pcm[1], kPcm}, {"pcm2h.bin", r.pcm[2], kPcm},
+        {"pcm2l.bin", r.pcm[3], kPcm}, {"pcm3h.bin", r.pcm[4], kPcm}, {"pcm3l.bin", r.pcm[5], kPcm},
+        {"pcm4h.bin", r.pcm[6], kPcm}, {"pcm4l.bin", r.pcm[7], kPcm}};
     for (const auto& f : files)
         if (f.data.size() != f.size) {
             err = std::string(f.name) + ": " + (f.data.empty() ? "missing or empty" : std::to_string(f.data.size()) + " bytes") +
@@ -43,16 +54,18 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
 }
 
 Machine::Machine(const Roms& r)
-    : lcd(fontArray(r.font)), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
-      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize), soundControl_(0x8000), sound1_(0x200), sound2_(0x200) {}
+    : lcd(fontArray(r.font)), calvin(words(r.pcm)), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
+      setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize) {}
 
 void Machine::powerOn() {
     io_.reset();
     lcd.reset();
     scanner.reset();
-    for (auto* v : {&soundControl_, &sound1_, &sound2_}) std::fill(v->begin(), v->end(), uint16_t(0));
+    calvin.reset();
+    hobbes.reset();
     latch_ = 0;
-    clock_ = target_ = nextScannerByte_ = 0;
+    clock_ = target_ = nextScannerByte_ = nextMidiByte_ = made_ = 0;
+    midiIn_ = midiOut_ = 0;
     scannerHas_ = false;
     cpu.reset();
 }
@@ -71,13 +84,40 @@ std::string Machine::screen() const {
 
 void Machine::run(uint64_t clocks) {
     target_ += clocks;
+    int64_t unheard[8];
     while (clock_ < target_) {
-        cpu.setIpl(io_.ipl());
-        const int used = cpu.step();
-        clock_ += uint64_t(used);
-        io_.advance(used);
-        serve();
+        while (sampleDue()) makeSample(unheard);
+        step();
     }
+}
+
+void Machine::render(int64_t (*out)[8], int frames) {
+    for (int i = 0; i < frames; ++i) {
+        while (!sampleDue()) step();
+        makeSample(out[i]);
+    }
+    target_ = std::max(target_, clock_);
+}
+
+void Machine::step() {
+    cpu.setIpl(io_.ipl());
+    const int used = cpu.step();
+    clock_ += uint64_t(used);
+    io_.advance(used);
+    serve();
+}
+
+void Machine::makeSample(int64_t out[8]) {
+    int32_t voices[Calvin::kVoices];
+    calvin.sample(voices);
+    hobbes.sample(voices, out);
+    ++made_;
+}
+
+bool Machine::midi(const uint8_t* bytes, int count) {
+    if (midiIn_ - midiOut_ + uint32_t(count) > midi_.size()) return false;
+    for (int i = 0; i < count; ++i) midi_[midiIn_++ % midi_.size()] = bytes[i];
+    return true;
 }
 
 void Machine::serve() {
@@ -85,6 +125,10 @@ void Machine::serve() {
     uint8_t byte;
     while (io_.transmitted(channel, byte))
         if (channel == kScannerChannel) scanner.fromOs(byte);
+    if (midiIn_ != midiOut_ && clock_ >= nextMidiByte_ && io_.receive(kMidiChannel, midi_[midiOut_ % midi_.size()])) {
+        ++midiOut_;
+        nextMidiByte_ = clock_ + kSerialByte;
+    }
     if (clock_ < nextScannerByte_) return;
     if (!scannerHas_) scannerHas_ = scanner.next(scannerByte_);
     if (scannerHas_ && io_.receive(kScannerChannel, scannerByte_)) {
@@ -142,17 +186,15 @@ uint16_t Machine::device(uint32_t addr, int size, bool write, uint16_t v) {
         else io_.write16(o, v);
         return 0;
     }
-    std::vector<uint16_t>* words = addr >> 16 == 0x5F ? &soundControl_
-                                   : addr - 0x600000 < 0x400 ? &sound1_
-                                   : addr - 0x680000 < 0x400 ? &sound2_ : nullptr;
-    if (words) {
-        uint16_t& w = (*words)[(addr & (words->size() * 2 - 1)) >> 1];
-        if (write) {
-            w = size == 2 ? v : addr & 1 ? uint16_t((w & 0xFF00) | v) : uint16_t((w & 0xFF) | v << 8);
-            return 0;
-        }
-        const uint16_t r = addr >> 1 == 0x5F0402 >> 1 ? w | 0x40 : w;  // bit 6: the chips are ready
-        return size == 2 ? r : addr & 1 ? r & 0xFF : r >> 8;
+    const int hobbesChip = addr - 0x600000 < 0x600 ? 0 : addr - 0x680000 < 0x600 ? 1 : -1;
+    if (hobbesChip >= 0 || addr >> 16 == 0x5F) {
+        const uint32_t o = addr & 0xFFFE;
+        const uint16_t old = hobbesChip < 0 ? calvin.read(o) : hobbes.read(hobbesChip, o);
+        if (!write) return size == 2 ? old : addr & 1 ? old & 0xFF : old >> 8;
+        if (size == 1) v = addr & 1 ? uint16_t((old & 0xFF00) | (v & 0xFF)) : uint16_t((old & 0xFF) | v << 8);
+        if (hobbesChip < 0) calvin.write(o, v);
+        else hobbes.write(hobbesChip, o, v);
+        return 0;
     }
     // The rest are byte devices on the odd addresses.
     switch (size == 2 ? addr | 1 : addr) {

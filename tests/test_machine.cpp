@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cstdlib>
+
 #include "check.h"
 #include "k2_firmware.h"
 
@@ -6,8 +9,10 @@ namespace {
 constexpr uint64_t kSecond = 16'000'000;
 
 k2::Roms blankRoms() {
-    return {std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x20000),
-            std::vector<uint8_t>(0x20000), std::vector<uint8_t>(1024)};
+    k2::Roms r{std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x80000), std::vector<uint8_t>(0x20000),
+               std::vector<uint8_t>(0x20000), std::vector<uint8_t>(1024), {}};
+    for (auto& v : r.pcm) v.resize(0x100000);
+    return r;
 }
 
 uint32_t read32(k2::Machine& m, uint32_t a) { return uint32_t(m.read16(a)) << 16 | m.read16(a + 2); }
@@ -91,4 +96,72 @@ TEST(machine_same_in_any_slices) {
     CHECK_EQ(a->clocks(), b->clocks());
     CHECK(a->ram() == b->ram());
     CHECK(a->screen() == b->screen());
+}
+
+TEST(machine_names_missing_pcm) {
+    std::string err;
+    k2::Roms r = blankRoms();
+    r.pcm[3].clear();
+    CHECK(k2::Machine::create(r, err) == nullptr);
+    CHECK(err.find("pcm2l.bin") != std::string::npos);
+}
+
+TEST(machine_sample_clock) {
+    auto m = firmwareMachine();
+    if (!m) return;
+    std::vector<int64_t> out(48000 * 8);
+    m->render(reinterpret_cast<int64_t(*)[8]>(out.data()), 48000);
+    CHECK(m->clocks() >= kSecond && m->clocks() < kSecond + 200);
+    m->run(kSecond);  // a render counts as time that has passed
+    CHECK(m->clocks() >= 2 * kSecond && m->clocks() < 2 * kSecond + 400);
+}
+
+TEST(machine_chip_windows) {
+    std::string err;
+    auto m = k2::Machine::create(blankRoms(), err);
+    m->powerOn();
+    m->write16(0x5F0012, 0x1234);
+    CHECK_EQ(m->calvin.read(0x12), 0x1234);
+    CHECK_EQ(m->read16(0x5F0012), 0x1234);
+    m->write8(0x5F0013, 0x56);
+    CHECK_EQ(m->calvin.read(0x12), 0x1256);
+    m->write16(0x600302, 3);
+    CHECK_EQ(m->hobbes.read(0, 0x302), 3);
+    m->write16(0x6805FE, 0xABCD);  // the last word of the microcode
+    CHECK_EQ(m->hobbes.read(1, 0x5FE), 0xABCD);
+    CHECK_EQ(m->read16(0x6805FE), 0xABCD);
+    CHECK_EQ(m->read16(0x680600), 0xFFFF);
+}
+
+TEST(machine_midi_whole_messages) {
+    std::string err;
+    auto m = k2::Machine::create(blankRoms(), err);
+    m->powerOn();
+    const uint8_t note[3] = {0x90, 60, 100};
+    for (int i = 0; i < 341; ++i) CHECK(m->midi(note, 3));
+    CHECK(!m->midi(note, 3));
+    CHECK(m->midi(note, 1));
+    CHECK(!m->midi(note, 1));
+    m->powerOn();
+    for (int i = 0; i < 341; ++i) CHECK(m->midi(note, 3));
+}
+
+TEST(machine_power_on_clears) {
+    auto m = running();  // the OS has loaded the microcode
+    if (!m) return;
+    int64_t out[100][8];
+    const auto loud = [&] {
+        m->render(out, 100);
+        int64_t top = 0;
+        for (const auto& frame : out) top = std::max(top, std::abs(frame[0]));
+        return top;
+    };
+    CHECK_EQ(loud(), 0);
+    const uint32_t words[][2] = {  // four gains of 1 and a looping sample
+        {0x600004, 2}, {0x600014, 0}, {0x680004, 0x80}, {0x680006, 0}, {0x680014, 2}, {0x680016, 0x48}, {0x5F0012, 0x8000},
+        {0x5F0006, 0xF000}, {0x5F0002, 0x1000}, {0x5F000A, 0x1000}, {0x5F0016, 1}};
+    for (const auto& w : words) m->write16(w[0], uint16_t(w[1]));
+    CHECK(loud() > 0);
+    m->powerOn();
+    CHECK_EQ(loud(), 0);
 }
