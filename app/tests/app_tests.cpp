@@ -411,6 +411,72 @@ TEST(app_vst3_loads) {
     CHECK(loudest(x) > .003f);
 }
 
+TEST(app_together) {  // four instances for a minute, with saves and restarts, sound as each does alone
+    if (noRoms()) return;
+    Folder f;
+    const auto run = [](int which, bool save) {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        std::atomic<bool> done{false};
+        std::thread saver([&] { while (save && !done) stateOf(p), juce::Thread::sleep(37); });
+        std::vector<float> all;
+        for (int part = 0; part < 6; ++part) {
+            const auto more = play(p, 1000, {{0, juce::MidiMessage::programChange(1, 10 * which + part + 1)}, {30, note(true)}, {31, note(true, 64)}, {400, note(false)}, {500, note(true, 48)}});
+            CHECK(loudest(more) > .001f);
+            all.insert(all.end(), more.begin(), more.end());
+            if (part % 2) p.restartMachine();  // with a key down
+        }
+        done = true;
+        saver.join();
+        return all;
+    };
+    std::vector<float> alone[4], together[4];
+    std::vector<std::thread> threads;
+    for (int i = 0; i < 4; ++i) threads.emplace_back([&, i] { together[i] = run(i, true); });
+    for (auto& t : threads) t.join();
+    for (int i = 0; i < 4; ++i) {
+        alone[i] = run(i, false);
+        CHECK(alone[i] == together[i]);
+    }
+}
+
+TEST(speed) {  // by hand, on a quiet computer: k2_app_tests speed
+    if (noRoms()) return;
+    Folder f;
+    juce::VST3PluginFormat format;
+    juce::OwnedArray<juce::PluginDescription> types;
+    format.findAllTypesForFile(types, K2_VST3_PATH);
+    if (types.isEmpty()) return;
+    for (int rate : {44100, 48000})
+        for (int program : {2, 98, 24, 99}) {
+            juce::String err;
+            auto p = format.createInstanceFromDescription(*types[0], rate, 128, err);
+            p->disableNonMainBuses();
+            p->prepareToPlay(rate, 128);
+            play(*p, 200, {{0, juce::MidiMessage::programChange(1, program)}}, 128);
+            juce::AudioBuffer<float> audio(p->getTotalNumOutputChannels(), 128);
+            const int blocks = 30 * rate / 128, again = 3 * rate / 128;
+            double sum = 0, worst = 0;
+            int late = 0;
+            for (int b = 0; b < blocks; ++b) {
+                juce::MidiBuffer midi;
+                for (int k = 0; k < 24; ++k) {  // 24 keys held, struck again every 3 s
+                    if (b % again == 0) midi.addEvent(note(true, 40 + 2 * k), k);
+                    if (b % again == again - 20) midi.addEvent(note(false, 40 + 2 * k), k);
+                }
+                const auto start = juce::Time::getHighResolutionTicks();
+                p->processBlock(audio, midi);
+                const double ms = 1000 * juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - start);
+                sum += ms;
+                worst = std::max(worst, ms);
+                late += ms > 128000. / rate;
+            }
+            const double percent = sum / 300;
+            std::printf("  %d Hz, program %d: %.1f %% of a core, longest block %.2f ms, late %d of %d\n", rate, program, percent, worst, late, blocks);
+            CHECK(percent <= 25 && late == 0);
+        }
+}
+
 namespace {
 
 using k2::app::PanelEvent;
