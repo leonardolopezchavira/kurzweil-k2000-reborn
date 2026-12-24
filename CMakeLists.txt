@@ -26,7 +26,7 @@ add_library(ens_m68k STATIC src/m68k/m68k_decode.cpp src/m68k/m68k_cpu.cpp src/m
 target_link_libraries(ens_m68k PUBLIC ens_common)
 
 # The K2000 around it.
-add_library(k2_core STATIC src/k2/tmp68301.cpp)
+add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp)
 target_link_libraries(k2_core PUBLIC ens_m68k)
 
 # Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
