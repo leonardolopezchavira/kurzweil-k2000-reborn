@@ -12,8 +12,9 @@ Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
     cmake --build build-msvc --config Release
     build-msvc\Release\k2_tests.exe
     python tests/check_k2emu.py build-msvc/Release/k2emu.exe roms k2.nv
+    python tests/check_programs.py build-msvc/Release/k2emu.exe roms k2.nv
 
-The last one needs a saved memory file, made below.
+The last two need a saved memory file, made below. The last one plays all 199 programs.
 
 Try it: `build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen` goes from blank memory to the
 program page. Add `--ram-out k2.nv` to keep the memory (files from before the effects unit have to be made again), then

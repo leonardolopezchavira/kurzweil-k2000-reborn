@@ -204,7 +204,7 @@ int main(int argc, char** argv) {
             log = std::fopen(argv[++i], "w");
             if (!log) return fail(std::string("cannot write ") + argv[i]);
             m->onDevice = [&log](const k2::BusEvent& e) {
-                std::fprintf(log, "%.3f %06x %c%d %06x %0*x\n", double(e.cycle) / double(kMs), unsigned(e.pc),
+                std::fprintf(log, "%.5f %06x %c%d %06x %0*x\n", double(e.cycle) / double(kMs), unsigned(e.pc),
                              e.write ? 'W' : 'R', e.size, unsigned(e.addr), e.size * 2, unsigned(e.value));
             };
         } else if (opt == "--where") {

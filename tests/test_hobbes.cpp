@@ -152,13 +152,16 @@ TEST(hobbes_matches_run_voice) {
     k2::Roms roms;
     if (!haveRoms(roms)) return;
     const auto algorithms = romAlgorithms(roms);
-    const auto cases = refCases("voice");
+    auto cases = refCases("voice");
     CHECK_EQ(cases.size(), 124);
+    const auto programs = refCases("program");  // 89, 125, 167, 186, 197: b has the four routines, 5 bits each
+    CHECK_EQ(programs.size(), 9);
+    cases.insert(cases.end(), programs.begin(), programs.end());
     for (const RefCase& k : cases) {
         auto c = std::make_unique<Chips>(roms);
         for (int r = 0; r < 4; ++r) {
             const auto& wire = algorithms[k.a][size_t(r)];
-            c->row(0, r, kSets[k.b][r] << 10 | wire[0] << 4 | wire[1] << 1, kCodes[r], r == 3 ? 0x48 : 0);
+            c->row(0, r, (k.kind == "voice" ? kSets[k.b][r] : int(k.b >> 5 * r & 31)) << 10 | wire[0] << 4 | wire[1] << 1, kCodes[r], r == 3 ? 0x48 : 0);
         }
         Draws draw;
         Fnv hash;
