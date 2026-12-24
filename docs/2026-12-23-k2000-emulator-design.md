@@ -140,7 +140,9 @@ Each stage gets its own plan, and stops for the user at its end.
 2. **One program** (done 2026-12-23, accepted by ear; 6 % of a core with 1 voice, 42 % with 24)**.** MIDI in, sample chip, Hobbes, output. **Done:** one stereo and one filtered factory
    program play from the OS's own writes. The OS's per-tick coefficients match `voice.py`'s, or each
    difference is explained. The user accepts them by ear.
-3. **All programs and effects.** **Done:** all 199 render without errors, are compared with the Python
+3. **All programs and effects** (built 2026-12-24, waiting for the user's ears; 194 programs equal the Python version at keys 48, 60
+   and 72, the other five are checked by their DSP routines only; 19 % of a core with 24 voices and effects)**.** The demo songs need
+   disk files and wait for stage 5. **Done:** all 199 render without errors, are compared with the Python
    version, and the user has listened to a selection and to the demo songs. Speed is measured here:
    target 25 % of one core of the user's Ryzen 5 5600X with 24 voices.
 4. **App and VST3.** Screen and panel, MIDI in and out, wheels, pedals, saved battery RAM. **Done:** the
