@@ -145,7 +145,7 @@ Each stage gets its own plan, and stops for the user at its end.
    disk files and wait for stage 5. **Done:** all 199 render without errors, are compared with the Python
    version, and the user has listened to a selection and to the demo songs. Speed is measured here:
    target 25 % of one core of the user's Ryzen 5 5600X with 24 voices.
-4. **App and VST3.** Screen and panel, MIDI in and out, wheels, pedals, saved battery RAM. **Done:** the
+4. **App and VST3** (built 2026-12-24, waiting for the user; the VST3 takes at most 20 % of a core with 24 voices)**.** Screen and panel, MIDI in and out, wheels, pedals, saved battery RAM. **Done:** the
    user has played it in the standalone app and FL Studio.
 5. **OS v3.87C, disks, user sounds.** Floppy images, SCSI, sample RAM, then a release folder. **Done:** a
    user's own K2000 disk loads and plays, and stage 3's checks are repeated on v3.87C.
@@ -155,7 +155,7 @@ Where the OS and the Python version disagree, the OS's own numbers win and `NOTE
 ## 9. App behaviour (all *my call*)
 
 - **Name:** "K2000 Reborn", like the user's other two. A plugin's name and ID can't change after it
-  ships, so the user confirms it before stage 4.
+  ships; the user confirmed it on 2026-12-24.
 - **ROMs:** the app asks for a folder on first start and checks the files by checksum. Nothing is bundled.
   Needed: engine ROM pair, setup ROM pair, the four pairs of sample ROMs, the effects EPROM. The LCD font is needed too
   (`lm24014w_0101.bin`) if the OS uses the display's built-in characters.

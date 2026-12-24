@@ -23,7 +23,8 @@ The last two need a saved memory file, made below. The last one plays all 199 pr
 
 JUCE 8.0.16 is downloaded, or taken from `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>`. Without the ASIO SDK the app has the
 Windows audio drivers only. Both programs are then in `build-app/app/K2000Reborn_artefacts/Release`. On the first start,
-choose the folder with your ROM files; their names don't matter. Settings and the app's memory are in
+press Settings and choose the folder with your ROM files; their names don't matter. The first start takes some seconds.
+Install the VST3 by copying the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an administrator). Settings and the app's memory are in
 `%APPDATA%\K2000 Reborn`; a plugin's memory is in its DAW project. The checks: `build-app\...\k2_app_tests.exe app_`; `speed` instead of `app_` measures the plugin (a minute, on a quiet computer).
 
 ## k2emu, without a window
