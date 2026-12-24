@@ -26,7 +26,8 @@ add_library(ens_m68k STATIC src/m68k/m68k_decode.cpp src/m68k/m68k_cpu.cpp src/m
 target_link_libraries(ens_m68k PUBLIC ens_common)
 
 # The K2000 around it.
-add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp)
+add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp
+  src/k2/machine.cpp)
 target_link_libraries(k2_core PUBLIC ens_m68k)
 
 # Tom Harte's per-instruction tests (.m68t reader and runner); the data itself is not in the repo.
@@ -41,5 +42,10 @@ add_test(NAME m68k_suite COMMAND m68k_harte ${ENS_M68K_TESTS_DIR})
 
 add_executable(m68k_dis tools/m68k_dis/main.cpp)
 target_link_libraries(m68k_dis PRIVATE ens_m68k)
+
+add_executable(k2emu tools/k2emu/main.cpp)
+target_link_libraries(k2emu PRIVATE k2_core)
+target_include_directories(k2emu PRIVATE tests)
+target_compile_definitions(k2emu PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 add_subdirectory(tests)

@@ -59,6 +59,6 @@ TEST(scanner_hears) {
     for (int i = 0; i < 5000; ++i) s.fromOs(uint8_t(i * 7));
     const Bytes h = s.heard();
     CHECK_EQ(h.size(), 4096u);
-    CHECK_EQ(h.front(), uint8_t(904 * 7));
-    CHECK_EQ(h.back(), uint8_t(4999 * 7));
+    CHECK_EQ(h.front(), (904 * 7) & 0xFF);
+    CHECK_EQ(h.back(), (4999 * 7) & 0xFF);
 }
