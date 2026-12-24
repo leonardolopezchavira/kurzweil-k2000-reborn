@@ -15,6 +15,7 @@
 #include "k2/fdc.h"
 #include "k2/lcd.h"
 #include "k2/scanner.h"
+#include "k2/scsi.h"
 #include "k2/tmp68301.h"
 #include "m68k/m68k.h"
 
@@ -94,6 +95,7 @@ private:
 
     Tmp68301 io_;
     Fdc fdc_{ports_[0]};
+    Scsi scsi_{ports_[1], ports_[2]};
     std::vector<uint8_t> engine_, setup_, ram_, pram_;
     std::atomic<uint32_t> sampleWrites_{0};
     uint8_t latch_ = 0;  // $7E0001; bit 4 swaps ROM and RAM until the next power-on, bits 3 to 0: sample memory seen at $800000

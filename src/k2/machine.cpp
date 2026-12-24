@@ -77,6 +77,7 @@ void Machine::powerOn() {
     hobbes.reset();
     fx.reset();
     fdc_.powerOn();
+    scsi_.powerOn();
     for (auto& frame : others_) std::fill(frame, frame + 6, 0.);
     latch_ = 0;
     clock_ = target_ = nextScannerByte_ = nextMidiByte_ = made_ = 0;
@@ -87,6 +88,7 @@ void Machine::powerOn() {
 
 void Machine::insert(Drive d, const Medium& m) {
     if (d == Drive::Floppy) fdc_.insert(m);
+    else scsi_.insert(int(d) - int(Drive::Scsi0), m);
 }
 
 bool Machine::setRam(const std::vector<uint8_t>& ram) {
@@ -301,6 +303,16 @@ uint16_t Machine::device(uint32_t addr, int size, bool write, uint16_t v) {
             if (write) fdc_.control(uint8_t(v));
             io_.setExternal(0, fdc_.irq());
             return 0;
+    }
+    if (addr >> 4 == 0x78000) {
+        if (!write) return scsi_.read(int(addr & 15) >> 1);
+        scsi_.write(int(addr & 15) >> 1, uint8_t(v));
+        return 0;
+    }
+    if (!write && addr == 0x7A000D) return scsi_.dmaRead();
+    if (write && addr == 0x7A0001) {
+        scsi_.dmaWrite(uint8_t(v));
+        return 0;
     }
     if (addr >= 0x7C0000 && addr < 0x7E0000) return size == 2 ? 0xFFFF : 0xFF;  // no sampling option
     if (addr >= 0x720000 && addr < 0x7E0000) return 0;

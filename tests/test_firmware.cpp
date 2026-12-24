@@ -250,21 +250,15 @@ TEST(fw387_floppy_empty) {
     CHECK(s.wait("DiskMode", 2));
 }
 
-// Rename a program, format a blank disk, save; then load it into a fresh memory, and save it again.
-TEST(fw387_floppy_save) {
-    Studio s;
-    if (!s.m) return;
-    const auto confirm = [&](Studio& at, const char* question, Button b) {
-        CHECK(at.wait(question, 40));
-        at.press(b);
-    };
-    const auto save = [&](Studio& at) {
-        at.press(Button::Soft3);
-        confirm(at, "Save selection:200...299*", Button::Soft5);
-        confirm(at, "Save as:", Button::Soft5);
-        confirm(at, "Use current directory", Button::Soft5);
-        CHECK(at.wait("DiskMode", 10));
-    };
+namespace {
+
+void confirm(Studio& s, const char* question, Button b) {
+    CHECK(s.wait(question, 40));
+    s.press(b);
+}
+
+// Program 200, "6rd World Order"
+void makeProgram(Studio& s) {
     s.press(Button::Edit);
     s.m->scanner.wheel(1);
     s.run(300);
@@ -276,7 +270,40 @@ TEST(fw387_floppy_save) {
     s.press(Button::Soft5);
     confirm(s, "as: ID#200", Button::Soft5);
     CHECK(s.wait("200*6rd World Order", 3));
+}
 
+// From the Disk page: everything from 200 to 299, as NEWFILE.KRZ
+void save(Studio& s) {
+    s.press(Button::Soft3);
+    confirm(s, "Save selection:200...299*", Button::Soft5);
+    confirm(s, "Save as:", Button::Soft5);
+    confirm(s, "Use current directory", Button::Soft5);
+    CHECK(s.wait("DiskMode", 10));
+}
+
+void load(Studio& s) {
+    s.press(Button::Soft2);
+    confirm(s, "NEWFILE", Button::Soft5);
+    confirm(s, "Load this file as:200...299", Button::Soft5);
+    confirm(s, "Append", Button::Soft5);
+    CHECK(s.wait("DiskMode", 10));
+    s.run(1000);  // it drops buttons for a moment after a load
+}
+
+void toScsi(Studio& s, int id) {  // from the floppy, on the Disk page
+    s.press(Button::Disk);
+    s.m->scanner.wheel(1 + id);
+    CHECK(s.wait(id ? "CurrentDisk:SCSI 1" : "CurrentDisk:SCSI 0", 3));
+    s.run(1500);
+}
+
+}  // namespace
+
+// Rename a program, format a blank disk, save; then load it into a fresh memory, and save it again.
+TEST(fw387_floppy_save) {
+    Studio s;
+    if (!s.m) return;
+    makeProgram(s);
     s.insert(k2::Drive::Floppy, std::vector<uint8_t>(1474560));
     s.press(Button::Disk);
     s.press(Button::Soft1);
@@ -297,19 +324,99 @@ TEST(fw387_floppy_save) {
     Studio fresh;
     CHECK(!shows(*fresh.m, "200*"));
     fresh.insert(k2::Drive::Floppy, s.disks[0].image);
-    const int writes = fresh.disks[0].writes;
     fresh.press(Button::Disk);
-    fresh.press(Button::Soft2);
-    confirm(fresh, "NEWFILE", Button::Soft5);
-    confirm(fresh, "Load this file as:200...299", Button::Soft5);
-    confirm(fresh, "Append", Button::Soft5);
-    CHECK(fresh.wait("DiskMode", 10));
-    CHECK_EQ(fresh.disks[0].writes, writes);  // loading changes nothing on the disk
-    fresh.run(1000);  // it drops buttons for a moment after a load
+    load(fresh);
+    CHECK_EQ(fresh.disks[0].writes, 0);  // loading changes nothing on the disk
     fresh.press(Button::Program);
     CHECK(fresh.wait("200*6rd World Order", 3));
-    fresh.insert(k2::Drive::Floppy, k2::app::dosDisk({}, 1440, *std::make_unique<std::string>()));
+    std::string err;
+    fresh.insert(k2::Drive::Floppy, k2::app::dosDisk({}, 1440, err));
     fresh.press(Button::Disk);
     save(fresh);
     CHECK(dosFiles(fresh.disks[0].image).at("NEWFILE KRZ") == file);
+}
+
+TEST(fw387_scsi_load) {
+    Studio s;
+    if (!s.m) return;
+    std::string err;
+    s.insert(k2::Drive::Scsi1, k2::app::dosDisk({{"one.krz", std::vector<uint8_t>(3000, 1)}, {"two.krz", std::vector<uint8_t>(700000, 2)}}, 0, err), true);
+    toScsi(s, 1);
+    s.press(Button::Soft2);
+    CHECK(s.wait("Sel:0/2", 10));
+    CHECK(shows(*s.m, "ONE      .KRZ") && shows(*s.m, "TWO      .KRZ"));
+}
+
+TEST(fw387_scsi_save) {
+    Studio s;
+    if (!s.m) return;
+    makeProgram(s);
+    std::string err;
+    s.insert(k2::Drive::Scsi0, k2::app::dosDisk({}, 65536, err));  // what "New hard disk" makes
+    toScsi(s, 0);
+    save(s);
+    CHECK(dosFiles(s.disks[1].image).at("NEWFILE KRZ").size() > 500);
+    Studio fresh;
+    fresh.insert(k2::Drive::Scsi0, s.disks[1].image);
+    toScsi(fresh, 0);
+    load(fresh);
+    CHECK_EQ(fresh.disks[1].writes, 0);
+    fresh.press(Button::Program);
+    CHECK(fresh.wait("200*6rd World Order", 3));
+}
+
+TEST(fw387_scsi_read_only) {
+    Studio s;
+    if (!s.m) return;
+    makeProgram(s);
+    std::string err;
+    s.insert(k2::Drive::Scsi0, k2::app::dosDisk({}, 65536, err), true);
+    toScsi(s, 0);
+    s.press(Button::Soft3);
+    confirm(s, "Save selection:200...299*", Button::Soft5);
+    confirm(s, "Save as:", Button::Soft5);
+    confirm(s, "Disk is write protected", Button::Soft6);
+    CHECK_EQ(s.disks[1].writes, 0);
+    s.run(500);
+    s.press(Button::Program);
+    CHECK(s.wait("ProgramMode", 5));
+}
+
+TEST(fw387_scsi_write_error) {  // the image can't be written
+    Studio s;
+    if (!s.m) return;
+    makeProgram(s);
+    std::string err;
+    s.insert(k2::Drive::Scsi0, k2::app::dosDisk({}, 65536, err));
+    toScsi(s, 0);
+    s.press(Button::Soft3);
+    confirm(s, "Save selection:200...299*", Button::Soft5);
+    confirm(s, "Save as:", Button::Soft5);
+    CHECK(s.wait("Use current directory", 10));
+    s.disks[1].broken = true;
+    s.press(Button::Soft5);
+    CHECK(s.wait("roblem", 60));
+    s.press(Button::Soft6);
+    s.run(1000);
+    s.press(Button::Program);
+    CHECK(s.wait("ProgramMode", 20));
+}
+
+TEST(fw387_scsi_missing_sectors) {  // the directory is there, the file is not
+    Studio s;
+    if (!s.m) return;
+    std::string err;
+    auto image = k2::app::dosDisk({{"NEWFILE.KRZ", std::vector<uint8_t>(3000000, 1)}}, 0, err);
+    s.insert(k2::Drive::Scsi0, image);
+    s.disks[1].medium.sectors = 200;  // the drive says more than the file has
+    toScsi(s, 0);
+    s.press(Button::Soft2);
+    confirm(s, "NEWFILE", Button::Soft5);
+    confirm(s, "Load this file as:200...299", Button::Soft5);
+    confirm(s, "Append", Button::Soft5);
+    CHECK(s.wait("Problem reading file", 20));
+    s.press(Button::Soft6);
+    s.run(1000);
+    s.press(Button::Program);
+    CHECK(s.wait("ProgramMode", 10));
 }

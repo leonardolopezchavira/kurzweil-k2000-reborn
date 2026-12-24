@@ -29,7 +29,8 @@ const char* const kUsage =
     "  --midi HEX      bytes for MIDI In, such as 903C64 (note on); they arrive during the next --run\n"
     "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float\n"
     "  --floppy FILE   put in a floppy image, or K2000 files (FILE+FILE...), or \"new\"; what the OS writes stays in memory\n"
-    "  --floppy-out FILE  save the floppy as it is now\n"
+    "  --scsi0, --scsi1 FILE  the same for a hard disk; --cd0, --cd1 FILE  a CD image, 2048 or 2352 bytes a sector\n"
+    "  --floppy-out, --scsi0-out, --scsi1-out FILE  save the disk as it is now\n"
     "  --dry           leave the effects unit out of what is recorded\n"
     "  --no-sleep      work out finished voices too, to check that nobody hears them\n"
     "  --screen        print the screen\n"
@@ -141,11 +142,11 @@ int main(int argc, char** argv) {
     std::map<uint32_t, int> pcs;
     std::FILE* log = nullptr;
 
-    DiskHost floppy;
+    DiskHost disks[3];  // floppy, SCSI 0, SCSI 1
     Wav wav;
     const auto advance = [&](uint64_t ms) {
         double block[48][8];
-        if (!wav.isOpen() && !floppy.medium.id) return m->run(ms * kMs);
+        if (!wav.isOpen() && !disks[0].medium.id && !disks[1].medium.id && !disks[2].medium.id) return m->run(ms * kMs);
         for (; ms; --ms) {
             if (wav.isOpen()) {
                 m->render(block, 48);
@@ -153,7 +154,7 @@ int main(int argc, char** argv) {
             } else {
                 m->run(kMs);
             }
-            floppy.serve(m->port(k2::Drive::Floppy));
+            for (int d = 0; d < 3; ++d) disks[d].serve(m->port(k2::Drive(d)));
         }
     };
     const auto run = [&](uint64_t ms) {
@@ -169,7 +170,8 @@ int main(int argc, char** argv) {
         const std::string opt = argv[i];
         const bool takes = opt == "--roms" || opt == "--os" || opt == "--ram-in" || opt == "--ram-out" || opt == "--run" ||
                            opt == "--press" || opt == "--wheel" || opt == "--key" || opt == "--log" ||
-                           opt == "--midi" || opt == "--wav" || opt == "--floppy" || opt == "--floppy-out";
+                           opt == "--midi" || opt == "--wav" || opt == "--floppy" || opt == "--floppy-out" || opt == "--scsi0" || opt == "--scsi1" ||
+                           opt == "--cd0" || opt == "--cd1" || opt == "--scsi0-out" || opt == "--scsi1-out";
         if (i + (opt == "--key" ? 2 : takes ? 1 : 0) >= argc) {
             std::fputs(kUsage, stderr);
             return 2;
@@ -243,13 +245,16 @@ int main(int argc, char** argv) {
         } else if (opt == "--wav") {
             if (wav.isOpen()) return fail("--wav: only one file");
             if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
-        } else if (opt == "--floppy") {
+        } else if (opt == "--floppy" || opt == "--scsi0" || opt == "--scsi1" || opt == "--cd0" || opt == "--cd1") {
+            const int d = opt == "--floppy" ? 0 : opt.back() - '0' + 1;
+            const bool cd = opt[2] == 'c';
             std::string err;
-            auto image = loadDisk(argv[++i], true, false, err);
+            auto image = loadDisk(argv[++i], d == 0, cd, err);
             if (image.empty()) return fail(err);
-            floppy.insert(std::move(image));
-            m->insert(k2::Drive::Floppy, floppy.medium);
-        } else if (opt == "--floppy-out") {
+            disks[d].insert(std::move(image), cd, cd);
+            m->insert(k2::Drive(d), disks[d].medium);
+        } else if (opt == "--floppy-out" || opt == "--scsi0-out" || opt == "--scsi1-out") {
+            const DiskHost& floppy = disks[opt == "--floppy-out" ? 0 : opt[6] - '0' + 1];
             std::ofstream f(argv[++i], std::ios::binary);
             f.write(reinterpret_cast<const char*>(floppy.image.data()), std::streamsize(floppy.image.size()));
             if (!f.flush()) return fail(std::string("cannot write ") + argv[i]);

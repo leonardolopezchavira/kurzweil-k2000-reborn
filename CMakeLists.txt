@@ -34,7 +34,7 @@ add_library(k2_fx STATIC src/fx/hd6303.cpp src/fx/fx_dsp.cpp src/fx/fx.cpp)
 target_link_libraries(k2_fx PUBLIC ens_common)
 
 # The K2000 around it.
-add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp src/k2/fdc.cpp
+add_library(k2_core STATIC src/k2/tmp68301.cpp src/k2/lcd.cpp src/k2/scanner.cpp src/k2/fdc.cpp src/k2/scsi.cpp
   src/k2/machine.cpp)
 target_link_libraries(k2_core PUBLIC ens_m68k k2_sound k2_fx)
 
