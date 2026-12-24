@@ -1,6 +1,7 @@
 # K2000 Reborn
 
-An emulator of the Kurzweil K2000 that runs its original operating system. Early work: the OS boots headless.
+An emulator of the Kurzweil K2000 that runs its original operating system. Early work: the OS boots
+and plays programs into a WAV file, without effects yet.
 
 ROMs are not included. `python tools/get_roms.py <folder with your ROM dumps>` copies the files it needs to `roms/`:
 engine and setup ROMs, the display font and the eight sample ROMs.
@@ -12,6 +13,10 @@ Build and test (Windows; on Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release`):
     build-msvc\Release\k2_tests.exe
 
 Try it: `build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen` goes from blank memory to the
-program page. `k2emu` alone lists its options.
+program page. Add `--ram-out k2.nv` to keep the memory, then hear the vibes program:
+
+    build-msvc\Release\k2emu.exe --ram-in k2.nv --run 3000 --midi C054 --run 1000 --wav vibes.wav --midi 903C64 --run 2000 --midi 803C40 --run 3000
+
+`k2emu` alone lists its options.
 
 Licence: AGPLv3. Not affiliated with Kurzweil or Young Chang.

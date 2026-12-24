@@ -1,10 +1,13 @@
 // k2emu: runs the K2000 without a window. Options are carried out in the order given.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 
 #include "k2/buttons.h"
+#include "k2/output.h"
 #include "k2_firmware.h"
 
 namespace {
@@ -20,6 +23,8 @@ const char* const kUsage =
     "  --press BUTTON  press for 100 ms, then run 200 ms: a name (enter, plus, edit, 1, ...) or a two-digit hex code\n"
     "  --wheel N       turn the wheel by N clicks, then run 200 ms\n"
     "  --key NOTE VEL  key message (hex; velocity 0 = up), then run 200 ms\n"
+    "  --midi HEX      bytes for MIDI In, such as 903C64 (note on); they arrive during the next --run\n"
+    "  --wav FILE      record everything from here on: 48 kHz stereo, 32-bit float, no effects yet\n"
     "  --screen        print the screen\n"
     "  --log FILE      write every device access from here on to FILE\n"
     "  --where         the ten most-run addresses of the last second\n"
@@ -30,6 +35,70 @@ int fail(const std::string& why) {
     return 1;
 }
 
+// Stereo float WAV; the sizes are filled in at the end.
+class Wav {
+public:
+    bool open(const char* path) {
+        file_ = std::fopen(path, "wb");
+        header();
+        return file_ != nullptr;
+    }
+    bool isOpen() const { return file_ != nullptr; }
+    void add(const int64_t (*in)[8], int frames) {
+        for (int i = 0; i < frames; ++i) {
+            float v[2];
+            output_.process(in[i], v);
+            for (float x : v) {
+                uint32_t bits;
+                std::memcpy(&bits, &x, 4);
+                put(bits, 4);
+                peak_ = std::max(peak_, std::fabs(x));
+            }
+        }
+        frames_ += uint32_t(frames);
+    }
+    bool close() {  // false when the disk was full
+        std::rewind(file_);
+        header();
+        const bool good = !std::ferror(file_);
+        std::printf("%.2f s, peak %.3f\n", frames_ / 48000., double(peak_));
+        return std::fclose(file_) == 0 && good;
+    }
+
+private:
+    void put(uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i) std::fputc(int(v >> 8 * i & 255), file_);
+    }
+    void header() {
+        if (!file_) return;
+        const uint32_t size = frames_ * 8;
+        std::fputs("RIFF", file_);
+        put(36 + size, 4);
+        std::fputs("WAVEfmt ", file_);
+        put(16, 4);
+        put(3, 2);  // float
+        put(2, 2);
+        put(48000, 4);
+        put(48000 * 8, 4);
+        put(8, 2);
+        put(32, 2);
+        std::fputs("data", file_);
+        put(size, 4);
+    }
+    std::FILE* file_ = nullptr;
+    k2::Output output_;
+    uint32_t frames_ = 0;
+    float peak_ = 0;
+};
+
+// "903C64" -> 3 bytes; empty when it isn't pairs of hex digits.
+std::vector<uint8_t> hexBytes(const std::string& s) {
+    std::vector<uint8_t> v;
+    if (s.size() % 2 || s.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return v;
+    for (size_t i = 0; i < s.size(); i += 2) v.push_back(uint8_t(std::strtoul(s.substr(i, 2).c_str(), nullptr, 16)));
+    return v;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -38,19 +107,29 @@ int main(int argc, char** argv) {
     std::map<uint32_t, int> pcs;
     std::FILE* log = nullptr;
 
+    Wav wav;
+    const auto advance = [&](uint64_t ms) {
+        int64_t block[48][8];
+        if (!wav.isOpen()) return m->run(ms * kMs);
+        for (; ms; --ms) {
+            m->render(block, 48);
+            wav.add(block, 48);
+        }
+    };
     const auto run = [&](uint64_t ms) {
         const uint64_t last = std::min<uint64_t>(ms, 1000);
-        m->run((ms - last) * kMs);
+        advance(ms - last);
         pcs.clear();
         m->cpu.onInstruction = [&](uint32_t pc) { ++pcs[pc]; };
-        m->run(last * kMs);
+        advance(last);
         m->cpu.onInstruction = nullptr;
     };
 
     for (int i = 1; i < argc; ++i) {
         const std::string opt = argv[i];
         const bool takes = opt == "--roms" || opt == "--ram-in" || opt == "--ram-out" || opt == "--run" ||
-                           opt == "--press" || opt == "--wheel" || opt == "--key" || opt == "--log";
+                           opt == "--press" || opt == "--wheel" || opt == "--key" || opt == "--log" ||
+                           opt == "--midi" || opt == "--wav";
         if (i + (opt == "--key" ? 2 : takes ? 1 : 0) >= argc) {
             std::fputs(kUsage, stderr);
             return 2;
@@ -97,6 +176,16 @@ int main(int argc, char** argv) {
             const auto note = uint8_t(std::strtoul(argv[++i], nullptr, 16));
             m->scanner.key(note, uint8_t(std::strtoul(argv[++i], nullptr, 16)));
             run(200);
+        } else if (opt == "--midi") {
+            const auto bytes = hexBytes(argv[++i]);
+            if (bytes.empty()) {
+                std::fprintf(stderr, "k2emu: --midi %s: expected pairs of hex digits\n", argv[i]);
+                return 2;
+            }
+            if (!m->midi(bytes.data(), int(bytes.size()))) return fail("--midi: more than 1024 bytes are waiting");
+        } else if (opt == "--wav") {
+            if (wav.isOpen()) return fail("--wav: only one file");
+            if (!wav.open(argv[++i])) return fail(std::string("cannot write ") + argv[i]);
         } else if (opt == "--screen") {
             std::printf("%s", m->screen().c_str());
         } else if (opt == "--log") {
@@ -120,6 +209,7 @@ int main(int argc, char** argv) {
         }
     }
     if (log) std::fclose(log);
+    if (wav.isOpen() && !wav.close()) return fail("the WAV file could not be written");
     if (argc < 2) std::fputs(kUsage, stderr);
     return argc < 2 ? 2 : 0;
 }
