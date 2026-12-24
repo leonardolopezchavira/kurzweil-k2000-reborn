@@ -71,7 +71,7 @@ and recordings stay outside it. C++17, CMake, AGPLv3, JUCE 8 only under `app/`.
 | `src/calvin` | sample chip | new, from `voice.py` |
 | `src/hobbes` | the two DSP chips, running the OS's own microcode | new, from `interp.py`, `routing.py` |
 | `src/fx` | effects unit: 6303 CPU and effects chip | new, from `effects.py` |
-| `src/k2/fdc`, `src/k2/scsi` | uPD72064 floppy controller, 5380 SCSI | stubs first; TS Reborn's `fdc`, `disk_image`, `cd_target` as a base in stage 5 |
+| `src/k2/fdc`, `src/k2/scsi` | uPD72064 floppy controller, 5380 SCSI | stage 5; images and DOS disks in `src/app/image`, files in `app/source/Drives` |
 | `src/app` | real-time engine, resampler to the host rate | adapted from TS Reborn |
 | `app/` | JUCE standalone + VST3 | adapted from TS Reborn |
 | `tools/k2emu` | headless: boot, press buttons, dump the screen, log chip writes, render MIDI to WAV | adapted from `tsemu` |
@@ -102,7 +102,7 @@ theory in section 5), `decode/NOTES.md`. "Inferred" means the OS code fits the n
 | `$680000`, `$680300`-`$680308` | DSP chip 2 window and control | same |
 | `$700001` / `$700003` | LCD data / command: **T6963C** (inferred: status bits 0, 1, 3; commands `$24`, `$B0`, `$B2`) | `$237E`-`$24D0` |
 | `$720001` / `$720003` | floppy status / data: **uPD72064** (named in manual 4.14.9) | `$ECEA` |
-| `$740001`, `$760001` | not identified; probably floppy control and disk change | `$F66E`-`$F6EC` |
+| `$740001`, `$760001` | floppy data rate and disk change; drive control (found in stage 5, see `NOTES.md`) | `$F66E`-`$F6EC` |
 | `$780001`-`$78000F` | SCSI: **5380** type (inferred: arbitration bits) | `$5BE2`-`$5C60` |
 | `$7A0001`, `$7A000D` | SCSI data by pseudo-DMA (inferred) | `$621A`, `$63FE` |
 | `$7C0000` | byte control writes next to a transfer; not identified | `$6A8E` |
@@ -115,7 +115,7 @@ theory in section 5), `decode/NOTES.md`. "Inferred" means the OS code fits the n
   drives 8 LEDs, screen contrast and output levels. The alpha wheel can also interrupt the CPU directly.
 - **Setup ROM.** The boot test showed that v1.0C has its own 199 factory programs in the engine ROM (`$C608C`).
   They replace the setup ROM's programs of the same numbers, so v1.0C never shows the v12ts programs. This
-  explains the manual's empty setup sockets. v3.87C is expected to use the setup ROM; not yet tested. The Python version
+  explains the manual's empty setup sockets. v3.87C uses the setup ROM (stage 5). The Python version
   plays v12ts by default; `Synth(bank="v1.0C")` gives it the built-in bank to compare like with like.
 - **Sound-chip self-tests.** They sit in the engine ROM, not the setup ROM. The manual calls version 0.4,
   the one in OS v1.0C, unreliable, and `NOTES.md` has not reproduced its checksums. OS v3.87C has version
@@ -147,7 +147,8 @@ Each stage gets its own plan, and stops for the user at its end.
    target 25 % of one core of the user's Ryzen 5 5600X with 24 voices.
 4. **App and VST3** (done 2026-12-24, merged at the user's word; the VST3 takes at most 20 % of a core with 24 voices)**.** Screen and panel, MIDI in and out, wheels, pedals, saved battery RAM. **Done:** the
    user has played it in the standalone app and FL Studio.
-5. **OS v3.87C, disks, user sounds.** Floppy images, SCSI, sample RAM, then a release folder. **Done:** a
+5. **OS v3.87C, disks, user sounds** (built 2026-12-24, waiting for the user's word; 199 programs pass on both versions, the VST3 takes at most 20 % of a
+   core)**.** Floppy images, SCSI, sample RAM, then a release folder. **Done:** a
    user's own K2000 disk loads and plays, and stage 3's checks are repeated on v3.87C.
 
 Where the OS and the Python version disagree, the OS's own numbers win and `NOTES.md` is corrected.
@@ -161,15 +162,17 @@ Where the OS and the Python version disagree, the OS's own numbers win and `NOTE
   (`lm24014w_0101.bin`) if the OS uses the display's built-in characters.
 - **Outputs:** the plugin has the main mix pair plus the separate output pairs, as extra stereo buses. The
   standalone app plays the mix.
-- **Memory:** battery RAM in a file (standalone) and inside the DAW project (plugin). Each plugin instance
+- **Memory:** battery RAM and user samples in files (standalone) and inside the DAW project (plugin). Each plugin instance
   has its own.
 - **Start-up:** every instance powers on normally with its own battery RAM, run as fast as the computer
   allows, and stays silent until the OS is ready. A new instance gets battery RAM saved right after a hard
   reset, made on the user's machine by their own copy of the OS. No snapshot of the whole machine is
   needed. Stage 1 measures the boot time; if it is too long for a DAW, the user hears about it then.
-- **OS version:** v1.0C until stage 5. Then v3.87C becomes the default for new instances and v1.0C stays
-  selectable. Each project stores its OS version from stage 4 on. Battery RAM is never carried from one
+- **OS version:** v3.87C is the default for new instances, v1.0C stays selectable. Each project stores its OS version and, from
+  stage 5 on, the memory of both. Battery RAM is never carried from one
   version to another, because the manual requires a hard reset after an OS change.
+- **Disks:** the K2000 writes straight into the image file. A disk can't be taken out while it writes, and one that replaces another
+  takes no writes until the OS has read it: the OS would write the first disk's directory on it.
 - **Panel:** follows the real layout and labels, own artwork.
 - **DAW:** notes and controllers go in as MIDI at their exact time. Tempo sync goes in as MIDI clock.
 
