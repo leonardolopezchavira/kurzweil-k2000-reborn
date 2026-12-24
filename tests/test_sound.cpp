@@ -190,7 +190,7 @@ TEST(snd_hash) {  // changes only with the sound; the same on every compiler
 }
 
 TEST(snd_hash_effect) {  // the same with the effects unit
-    const struct { int program; uint64_t hash; } known[] = {{98, 0xF35AF7A4F99061BA}, {84, 0xB5B5442A11AC045E}};
+    const struct { int program; uint64_t hash; } known[] = {{98, 0xDD10C4E8862BAE05}, {84, 0xEB101A93D477B577}};
     for (const auto& k : known) {
         auto m = withEffects(k.program);
         if (!m) return;

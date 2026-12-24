@@ -191,13 +191,22 @@ TEST(fx_dry) {
     for (size_t i = k2::Fx::kDelay; i < out.size(); ++i) CHECK(out[i] == in[i - k2::Fx::kDelay]);
 }
 
+TEST(fx_headroom) {  // several loud voices together get as much effect as one: factory songs reach 5.6 on a side
+    auto soft = loaded(1, 0), loud = loaded(1, 0);
+    if (!soft) return;
+    const auto a = play(*soft, 1, .01), b = play(*loud, 1, 2.5);
+    const double more = decibels(b, 0, 24000, 24000) - decibels(a, 0, 24000, 24000);
+    std::printf("  %.2f dB louder, not %.2f\n", more, 20 * std::log10(250.));
+    CHECK(std::abs(more - 20 * std::log10(250.)) < .1);
+}
+
 TEST(fx_loud) {
     auto fx = loaded(1, 0);
     if (!fx) return;
     double most = 0;
-    for (const Stereo& v : play(*fx, 1, 4)) most = std::max({most, std::abs(v[0]), std::abs(v[1])});
+    for (const Stereo& v : play(*fx, 1, 40)) most = std::max({most, std::abs(v[0]), std::abs(v[1])});
     std::printf("  loudest %.2f\n", most);
-    CHECK(most > .3 && most < 2);  // one converter's full scale, and what a filter adds to a clipped wave
+    CHECK(most > 3 && most < 16);  // one converter's full scale, and what a filter adds to a clipped wave
     const auto tail = play(*fx, 12);
     CHECK(decibels(tail, 0, tail.size() - 4800, 4800) < -60);
 }
