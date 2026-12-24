@@ -3,12 +3,24 @@
 
 #include "check.h"
 
-// Usage: ens_tests [substring]  -- runs only tests whose name contains the substring.
+// Usage: k2_tests [text | -text]...  runs the tests whose name contains one of the texts and none of the -texts.
+static bool wanted(const char* name, int argc, char** argv) {
+    bool any = false, hit = false;
+    for (int i = 1; i < argc; ++i) {
+        if (argv[i][0] == '-') {
+            if (std::strstr(name, argv[i] + 1)) return false;
+        } else {
+            any = true;
+            hit = hit || std::strstr(name, argv[i]);
+        }
+    }
+    return hit || !any;
+}
+
 int main(int argc, char** argv) {
-    const char* filter = argc > 1 ? argv[1] : nullptr;
     int passed = 0, failed = 0;
     for (const auto& c : ens_test::registry()) {
-        if (filter && !std::strstr(c.name, filter)) continue;
+        if (!wanted(c.name, argc, argv)) continue;
         ens_test::failures() = 0;
         std::printf("[ RUN  ] %s\n", c.name);
         c.fn();

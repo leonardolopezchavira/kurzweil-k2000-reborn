@@ -41,6 +41,21 @@ inline std::vector<std::array<uint32_t, 8>> romMicrocode(const k2::Roms& roms) {
     return out;
 }
 
+// How the four rows of a voice are wired: [algorithm 1..31][row] = {input bus, output bus}; input 6 = the row before.
+inline std::vector<std::array<std::array<int, 2>, 4>> romAlgorithms(const k2::Roms& roms) {
+    const std::vector<uint8_t> d = engineImage(roms);
+    std::vector<std::array<std::array<int, 2>, 4>> out(32);
+    size_t o = 0x4401A;
+    for (int n = 0; n < 31; ++n, o += be16(d, o + 2)) {
+        const size_t p = o + 4 + be16(d, o + 4) + 2;
+        for (size_t q = p + 6; q < p + 30; q += 6) {
+            const uint32_t slot = be16(d, q) / 8 - 1, bits = be16(d, q + 4);
+            out[be16(d, o) & 255][slot] = {int(bits >> 4 & 7), int(bits >> 1 & 7)};
+        }
+    }
+    return out;
+}
+
 #ifdef K2_ROM_DIR
 #include "check.h"
 
