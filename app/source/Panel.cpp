@@ -28,8 +28,8 @@ constexpr PanelItem kItems[] = {
     {"5", 1068, 96, 38, 18}, {"6", 1126, 96, 38, 18}, {"7", 1010, 136, 38, 18}, {"8", 1068, 136, 38, 18},
     {"9", 1126, 136, 38, 18}, {"plusminus", 1010, 176, 38, 18}, {"0", 1068, 176, 38, 18},
     {"clear", 1126, 176, 38, 18}, {"cancel", 1010, 222, 56, 20}, {"enter", 1108, 222, 56, 20},
-    {"settings", 1090, 276, 74, 18}, {"volume", 24, 330, 32, 20}, {"dataSlider", 78, 490, 32, 20},
-    {"pitchWheel", 137, 406, 24, 28}, {"modWheel", 185, 476, 24, 28}, {"controlPedal", 232, 490, 32, 20},
+    {"settings", 1090, 276, 74, 18}, {"volume", 20, 330, 32, 20}, {"dataSlider", 66, 490, 32, 20},
+    {"pitchWheel", 112, 406, 24, 28}, {"modWheel", 150, 476, 24, 28}, {"pressure", 188, 490, 32, 20}, {"controlPedal", 234, 490, 32, 20},
     {"footSwitch1", 282, 362, 44, 22}, {"footSwitch2", 282, 420, 44, 22},
     {"floppy", 390, 530, 220, 20}, {"scsi0", 662, 530, 230, 20}, {"scsi1", 944, 530, 230, 20},
 };
@@ -45,14 +45,18 @@ constexpr Label kLabels[] = {
     {"8", 1087, 149, Bold}, {"VWX", 1087, 166, Small}, {"9", 1145, 149, Bold}, {"YZ", 1145, 166, Small},
     {"+/\xe2\x88\x92", 1029, 189, Bold}, {"UPPER/lower", 1029, 206, Small}, {"0", 1087, 189, Bold},
     {"0-9", 1087, 206, Small}, {"CLR", 1145, 189, Bold}, {"Space", 1145, 206, Small}, {"Cancel", 1038, 256, Plain},
-    {"Enter", 1136, 256, Plain}, {"Settings", 1127, 289, Bold}, {"Volume", 40, 532, Plain},
-    {"Data", 94, 532, Plain}, {"Pitch", 149, 532, Plain}, {"Mod", 197, 532, Plain}, {"Pedal", 248, 532, Plain},
+    {"Enter", 1136, 256, Plain}, {"Settings", 1127, 289, Bold}, {"Volume", 36, 532, Plain},
+    {"Data", 82, 532, Plain}, {"Pitch", 124, 532, Plain}, {"Mod", 162, 532, Plain}, {"Pressure", 204, 532, Plain}, {"Pedal", 250, 532, Plain},
     {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Plain}, {"Pedals", 304, 532, Plain},
     {"Floppy", 367, 544, Plain}, {"SCSI 0", 639, 544, Plain}, {"SCSI 1", 921, 544, Plain},
 };
 
 constexpr float kSliderTop = 330, kSliderEnd = 510, kTravelTop = 336, kTravelEnd = 504;  // of the sliders, and the wheels
-const Colour kPaper(0xffb9cfe8), kInk(0xff14233f);
+struct Look {
+    Colour paper, ink;
+};
+const Look kLooks[] = {{Colour(0xffb9cfe8), Colour(0xff14233f)}, {Colour(0xff2f51b4), Colour(0xfff4eedd)}};  // light, dark
+constexpr float kPress = 8, kPressed = 80;  // from where a key was struck, downward: pressure begins, and is full
 
 const k2::ButtonName* button(const char* id) {
     for (const auto& b : k2::kButtons)
@@ -70,7 +74,7 @@ bool is(const PanelItem& i, const char* id) { return !std::strcmp(i.id, id); }
 int driveOf(const PanelItem& i) { return is(i, "floppy") ? 0 : is(i, "scsi0") ? 1 : is(i, "scsi1") ? 2 : -1; }
 bool isWheel(const PanelItem& i) { return is(i, "pitchWheel") || is(i, "modWheel"); }
 bool isSwitch(const PanelItem& i) { return is(i, "footSwitch1") || is(i, "footSwitch2"); }
-bool isSlider(const PanelItem& i) { return is(i, "volume") || is(i, "dataSlider") || is(i, "controlPedal"); }
+bool isSlider(const PanelItem& i) { return is(i, "volume") || is(i, "dataSlider") || is(i, "pressure") || is(i, "controlPedal"); }
 
 // The whole column that a slider or wheel moves in.
 Rectangle<float> column(const PanelItem& i) {
@@ -133,18 +137,21 @@ void Panel::redraw(Rectangle<float> r) { repaint((r * (float(getWidth()) / kWidt
 void Panel::timerCallback() {
     k2::app::Picture p;
     bool fresh = false;
-    const bool on = processor_.withEngine([&](k2::app::Engine& e) { fresh = e.picture(p, !image_.isValid()); });
+    const bool dark = processor_.settings().getBoolValue("darkDisplay"), turned = dark != dark_;
+    dark_ = dark;
+    if (turned) redraw(display());
+    const bool on = processor_.withEngine([&](k2::app::Engine& e) { fresh = e.picture(p, turned || !image_.isValid()); });
     if (fresh) {
         if (p.leds != picture_.leds) redraw({122, 268, 540, 20});
         picture_ = p;
-        const Colour ink = kPaper.interpolatedWith(kInk, juce::jlimit(.1f, 1.f, float(p.contrast) / 64));
+        const Colour paper = kLooks[dark].paper, ink = paper.interpolatedWith(kLooks[dark].ink, juce::jlimit(.1f, 1.f, float(p.contrast) / 64));
         constexpr int n = 6;  // each pixel of the K2000 is n x n here, so that scaling leaves it sharp
         image_ = juce::Image(juce::Image::RGB, 240 * n, 64 * n, false);
         juce::Image::BitmapData bits(image_, juce::Image::BitmapData::writeOnly);
         for (int y = 0; y < 64 * n; ++y)
             for (int x = 0; x < 240 * n; ++x) {
                 const int column = x / n;
-                bits.setPixelColour(x, y, p.pixels[size_t(y / n * 30 + column / 8)] >> (7 - column % 8) & 1 ? ink : kPaper);
+                bits.setPixelColour(x, y, p.pixels[size_t(y / n * 30 + column / 8)] >> (7 - column % 8) & 1 ? ink : paper);
             }
         redraw(display());
     }
@@ -196,9 +203,9 @@ void Panel::paint(juce::Graphics& g) {
     if (on_ && image_.isValid()) {
         g.drawImage(image_, display());
     } else {
-        g.setColour(kPaper);
+        g.setColour(kLooks[dark_].paper);
         g.fillRect(display());
-        g.setColour(kInk);
+        g.setColour(kLooks[dark_].ink);
         g.setFont(font(15));
         g.drawFittedText(message_, display().reduced(16).toNearestInt(), juce::Justification::centred, 5);
     }
@@ -296,6 +303,7 @@ void Panel::release() {
     if (key_ >= 0) post({k2::app::PanelEvent::Key, uint8_t(key_), 0});
     if (held_) {
         const auto id = held_->paramID;
+        if (id == "pressure" && key_ >= 0) held_->setValueNotifyingHost(from_);
         if (id == "pitchWheel") held_->setValueNotifyingHost(.5f);
         if (id.startsWith("footSwitch")) held_->setValueNotifyingHost(0);
         held_->endChangeGesture();
@@ -317,7 +325,10 @@ void Panel::mouseDown(const juce::MouseEvent& e) {
         turned_ = 0;
         return;
     }
-    if (keys().contains(p) && !right) return playKey(p);
+    if (keys().contains(p) && !right) {
+        fromY_ = p.y;
+        return playKey(p);
+    }
     const PanelItem* hit = itemAt(p);
     for (const auto& i : kItems)
         if ((isSlider(i) || isWheel(i)) && column(i).contains(p)) hit = &i;
@@ -350,7 +361,16 @@ void Panel::mouseDown(const juce::MouseEvent& e) {
 
 void Panel::mouseDrag(const juce::MouseEvent& e) {
     const auto p = at(e);
-    if (key_ >= 0) return playKey({p.x, juce::jlimit(keys().getY(), keys().getBottom() - 1, p.y)});
+    if (key_ >= 0) {
+        playKey({p.x, juce::jlimit(keys().getY(), keys().getBottom() - 1, p.y)});
+        if (!held_ && p.y > fromY_ + kPress) {
+            held_ = parameter("pressure");
+            held_->beginChangeGesture();
+            from_ = held_->getValue();
+        }
+        if (held_) held_->setValueNotifyingHost(juce::jlimit(from_, 1.f, from_ + (1 - from_) * (p.y - fromY_ - kPress) / kPressed));
+        return;
+    }
     if (turning_) {
         const float angle = wheel().getCentre().getAngleToPoint(p), pi = juce::MathConstants<float>::pi;
         const float moved = std::remainder(angle - angle_, 2 * pi);

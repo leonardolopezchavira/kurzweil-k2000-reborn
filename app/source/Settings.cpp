@@ -29,6 +29,39 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
             setVisible(false);
         };
     }
+    for (size_t i = 0; i < looks_.size(); ++i) {
+        looks_[i].setButtonText(i ? "Dark" : "Light");
+        looks_[i].onClick = [this, i] {
+            auto& s = processor_.settings();
+            s.reload();
+            s.setValue("darkDisplay", i > 0);
+            showChoices();
+        };
+    }
+    auto* boost = processor_.params().getParameter("boost");
+    for (size_t i = 0; i < boosts_.size(); ++i) {
+        boosts_[i].setButtonText(boost->getAllValueStrings()[int(i)]);
+        boosts_[i].onClick = [this, i, boost] {
+            boost->beginChangeGesture();
+            boost->setValueNotifyingHost(boost->convertTo0to1(float(i)));
+            boost->endChangeGesture();
+            showChoices();
+        };
+    }
+    const auto add = [this](auto& buttons) {
+        for (auto& b : buttons) {
+            addAndMakeVisible(b);
+            b.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3f74b5));
+        }
+    };
+    add(looks_);
+    add(boosts_);
+}
+
+void SettingsPage::showChoices() {
+    for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setToggleState(processor_.settings().getBoolValue("darkDisplay") == (i > 0), juce::dontSendNotification);
+    const auto* boost = processor_.params().getRawParameterValue("boost");
+    for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setToggleState(juce::roundToInt(boost->load()) == int(i), juce::dontSendNotification);
 }
 
 void SettingsPage::open() {
@@ -40,6 +73,7 @@ void SettingsPage::open() {
         os_[i].setEnabled(on && processor_.hasOs(kOsVersions[i]));
         os_[i].setToggleState(processor_.os() == kOsVersions[i], juce::dontSendNotification);
     }
+    showChoices();
     setVisible(true);
     repaint();
 }
@@ -57,6 +91,8 @@ void SettingsPage::chooseFolder() {
 void SettingsPage::resized() {
     folder_.setBounds(80, 100, 220, 32);
     for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(80 + 115 * int(i), 210, 105, 32);
+    for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setBounds(740 + 95 * int(i), 210, 85, 32);
+    for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setBounds(740 + 95 * int(i), 255, 85, 32);
     restart_.setBounds(80, 255, 220, 32);
     erase_.setBounds(80, 300, 220, 32);
     close_.setBounds(1000, 490, 120, 32);
@@ -76,9 +112,12 @@ void SettingsPage::paint(juce::Graphics& g) {
     line("Each version has its own memory.", 320, 219, 13, 0xffd9dce1);
     line("Power off and on. The memory stays.", 320, 264, 13, 0xffd9dce1);
     line("Back to the factory's memory.", 320, 309, 13, 0xffd9dce1);
+    line("Display", 640, 219, 13, 0xffd9dce1);
+    line("Level", 640, 264, 13, 0xffd9dce1);
+    line("Of the mix. The peaks are held below full scale, except at 0 dB.", 740, 294, 13, 0xffd9dce1);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."
                                    : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 13, 0xffd9dce1);
-    line("On the panel: a right click presses a button together with its neighbour (arrows, Chan/Bank, plus and minus, soft 1+2, 3+4, 5+6), "
+    line("On the panel: drag a held key downward to press it harder. A right click presses a button together with its neighbour (arrows, Chan/Bank, plus and minus, soft 1+2, 3+4, 5+6), "
          "or holds a foot switch. The mouse wheel over the display turns the Alpha Wheel. "
          "Disks: click a drive below the keyboard, or drop files on the window; then load on the Disk page.", 80, 390, 13, 0xffd9dce1);
     line("K2000 Reborn " K2_VERSION ". Copyright (C) 2026 Anthony C. Bartman. Free software under the AGPLv3, without any warranty. "

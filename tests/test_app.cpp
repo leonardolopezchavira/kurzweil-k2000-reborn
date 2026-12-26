@@ -377,6 +377,22 @@ TEST(engine_volume) {
     CHECK(loudest(play(*a, 4800)[0], 480) == 0);
 }
 
+TEST(engine_boost) {  // softer sounds come up; the peaks stay below full scale
+    auto plain = started(), twice = started(), most = started();
+    if (!plain) return;
+    std::vector<Event> soft{{0, {0x90, 60, 30}}}, loud;
+    for (int k : {36, 43, 48, 52, 55, 60, 64, 67}) loud.push_back({0, {0x90, uint8_t(k), 127}});
+    twice->setVolume(1, 2);
+    most->setVolume(1, 8);
+    const Audio x = play(*plain, 24000, soft), y = play(*twice, 24000, soft);
+    int wrong = 0;
+    for (size_t i = 480; i < 24000; ++i) wrong += std::abs(y[0][i] - x[0][i] * 2) > 1e-6f || x[2][i] != y[2][i];
+    CHECK_EQ(wrong, 0);
+    const float peak = loudest(play(*plain, 48000, loud)[0]), held = loudest(play(*most, 48000, loud)[0], 480);
+    std::printf("  a loud chord: %.2f, boosted by 18 dB: %.2f\n", double(peak), double(held));
+    CHECK(peak * 8 > 1 && held > .5f && held <= .981f);
+}
+
 TEST(engine_ram_any_time) {
     auto e = started();
     if (!e) return;

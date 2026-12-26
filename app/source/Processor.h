@@ -98,7 +98,7 @@ private:
     juce::PropertiesFile settings_;
     juce::AudioProcessorValueTreeState params_;
     std::array<std::atomic<float>*, k2::kControls> controls_;
-    std::atomic<float>* volume_;
+    std::atomic<float>*volume_, *boost_;
 
     juce::InterProcessLock window_;  // of the standalone that saves the memory file
     const bool first_;               // this one

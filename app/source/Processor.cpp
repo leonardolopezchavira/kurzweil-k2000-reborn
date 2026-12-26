@@ -111,6 +111,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout() {
         else
             l.add(std::make_unique<juce::AudioParameterBool>(id, names[i], false));
     }
+    l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID("boost", 1), "Level Boost", juce::StringArray{"0 dB", "+6 dB", "+12 dB", "+18 dB"}, 1));
     return l;
 }
 
@@ -137,6 +138,7 @@ K2Processor::K2Processor(bool standalone)
     wantedOs_ = standalone_ ? settings_.getValue("os") : juce::String();
     for (size_t i = 0; i < controls_.size(); ++i) controls_[i] = params_.getRawParameterValue(kControlIds[i]);
     volume_ = params_.getRawParameterValue("volume");
+    boost_ = params_.getRawParameterValue("boost");
     in_.ensureSize(kMidiBuffer);
     out_.ensureSize(kMidiBuffer);
     startTimer(2000);
@@ -464,7 +466,7 @@ void K2Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer
                            [this](int frame, const uint8_t* data, int size) { in_.addEvent(data, size, frame); });
     in_.addEvents(midi, 0, -1, 0);
 
-    engine_->setVolume(volume_->load());
+    engine_->setVolume(volume_->load(), float(1 << juce::roundToInt(boost_->load())));
     for (size_t i = 0; i < controls_.size(); ++i)
         engine_->set(k2::Control(i), juce::roundToInt(controls_[i]->load() * (i == size_t(k2::Control::PitchWheel) ? 16383 : 127)));
 
@@ -540,7 +542,12 @@ void K2Processor::getStateInformation(juce::MemoryBlock& to) {
 void K2Processor::setStateInformation(const void* data, int size) {
     const auto xml = getXmlFromBinary(data, size);
     if (!xml || !xml->hasTagName("K2000Reborn")) return;
-    if (const auto* p = xml->getChildByName(params_.state.getType())) params_.replaceState(juce::ValueTree::fromXml(*p));
+    if (const auto* p = xml->getChildByName(params_.state.getType())) {
+        auto state = juce::ValueTree::fromXml(*p);
+        if (!standalone_ && !state.getChildWithProperty("id", "boost").isValid())  // an older project sounds as it did
+            state.appendChild(juce::ValueTree("PARAM", {{"id", "boost"}, {"value", 0.f}}), nullptr);
+        params_.replaceState(state);
+    }
     drives_.fromXml(xml->getChildByName("DISKS"));
     if (standalone_) return;
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);

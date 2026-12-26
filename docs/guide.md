@@ -25,12 +25,21 @@ scan for plugins. In the standalone app, choose your sound card and MIDI inputs 
 ## 3. The panel
 
 - Click buttons, drag sliders and wheels. Keys play louder toward their lower end.
+- Drag a held key downward to press it harder (aftertouch), or use the **Pressure** slider. Some programs need it: 129
+  PressForThunder! only rumbles when pressed. Your keyboard's aftertouch works too.
 - A right click presses a button together with its neighbour, as two fingers do on the real one: arrows, Chan/Bank, plus
   and minus, soft buttons 1+2, 3+4, 5+6. On a foot switch it holds the pedal.
 - The mouse wheel over the display or the big wheel turns the Alpha Wheel.
 - Drag a corner to change the size.
 
-The volume starts at 80 %: fully up, the loudest passages go over full scale.
+**Settings** has two more choices:
+
+- **Display**: light (dark letters on pale blue) or dark (pale letters on blue, as on a K2500 with its light on).
+- **Level**: raises the mix by 6, 12 or 18 dB and holds the peaks below full scale. The K2000's programs differ a lot in
+  level, by up to 20 dB between two pads; +12 or +18 dB helps with the soft ones. At 0 dB nothing is held: with the volume
+  fully up, the loudest passages go over full scale. Projects saved before this choice existed open at 0 dB.
+
+The volume starts at 80 %. The outputs A to D always carry the K2000's own level.
 
 ## 4. OS versions
 

@@ -105,21 +105,24 @@
 <text x="1136" y="256" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Enter</text>
 <rect id="settings" x="1090" y="276" width="74" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <text x="1127.0" y="289.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">Settings</text>
-<rect x="37" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
-<rect id="volume" x="24" y="330" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="40" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Volume</text>
-<rect x="91" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
-<rect id="dataSlider" x="78" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="94" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Data</text>
-<rect x="134" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
-<rect id="pitchWheel" x="137" y="406" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
-<text x="149" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pitch</text>
-<rect x="182" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
-<rect id="modWheel" x="185" y="476" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
-<text x="197" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Mod</text>
-<rect x="245" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
-<rect id="controlPedal" x="232" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="248" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pedal</text>
+<rect x="33" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
+<rect id="volume" x="20" y="330" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
+<text x="36" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Volume</text>
+<rect x="79" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
+<rect id="dataSlider" x="66" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
+<text x="82" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Data</text>
+<rect x="109" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
+<rect id="pitchWheel" x="112" y="406" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
+<text x="124" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pitch</text>
+<rect x="147" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
+<rect id="modWheel" x="150" y="476" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
+<text x="162" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Mod</text>
+<rect x="201" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
+<rect id="pressure" x="188" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
+<text x="204" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pressure</text>
+<rect x="247" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
+<rect id="controlPedal" x="234" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
+<text x="250" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pedal</text>
 <rect id="footSwitch1" x="282" y="362" width="44" height="22" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <text x="304.0" y="377.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">1</text>
 <rect id="footSwitch2" x="282" y="420" width="44" height="22" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>

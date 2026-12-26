@@ -77,8 +77,10 @@ bool Engine::picture(Picture& p, bool any) {
     return true;
 }
 
-void Engine::setVolume(float position) {
-    const double target = kFull * double(position) * double(position);
+void Engine::setVolume(float position, float boost) {
+    const double target = kFull * double(position) * double(position) * double(boost);
+    hold_ = boost > 1;
+    if (!hold_) limit_ = 1;
     if (target == target_) return;
     target_ = target;
     step_ = (target_ - gain_) / kRamp;
@@ -134,8 +136,15 @@ void Engine::render(float* const out[10], int frames) {
         for (int i = 0; i < n; ++i, ++done) {
             if (ramp_) gain_ = --ramp_ ? gain_ + step_ : target_;
             const double* p = pairs[i];
-            if (out[0]) out[0][done] = float((p[0] + p[2] + p[4] + p[6]) * gain_);
-            if (out[1]) out[1][done] = float((p[1] + p[3] + p[5] + p[7]) * gain_);
+            double mix[2] = {(p[0] + p[2] + p[4] + p[6]) * gain_, (p[1] + p[3] + p[5] + p[7]) * gain_};
+            if (hold_) {  // down at once, back up within a second
+                limit_ += (1 - limit_) * 5 / rate_;
+                const double peak = std::max(std::abs(mix[0]), std::abs(mix[1]));
+                if (peak * limit_ > .98) limit_ = .98 / peak;
+                for (double& x : mix) x *= limit_;
+            }
+            for (int side = 0; side < 2; ++side)
+                if (out[side]) out[side][done] = float(mix[side]);
             for (int k = 0; k < 8; ++k)
                 if (out[k + 2]) out[k + 2][done] = float(p[k]);
         }

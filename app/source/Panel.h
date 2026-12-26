@@ -50,19 +50,20 @@ private:
     SettingsPage settings_;
     k2::app::Picture picture_;
     juce::Image image_;
+    bool dark_ = false;  // the display: light on blue
     juce::String message_;
     bool on_ = false;  // there is an engine
     juce::String os_;
     std::array<juce::String, 3> disks_;  // as the slots show them
     std::unique_ptr<juce::FileChooser> chooser_;
-    std::array<float, 8> shown_{};  // of the parameters
+    std::array<float, 9> shown_{};  // of the parameters
 
     // What the mouse holds:
     std::vector<int> pressed_;  // codes of the buttons drawn as pressed
     int code_ = -1;             // the button's code, or the pair's
     int key_ = -1;
     juce::RangedAudioParameter* held_ = nullptr;
-    float from_ = 0, fromY_ = 0;
+    float from_ = 0, fromY_ = 0;  // of a key too: what the pressure was, and where it was struck
     bool turning_ = false;
     float angle_ = 0, turned_ = 0, dial_ = 0;  // the wheel: of the mouse, not yet sent, as drawn
 };

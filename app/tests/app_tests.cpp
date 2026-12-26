@@ -185,7 +185,8 @@ TEST(app_parameters) {
     K2Processor p(false);
     juce::StringArray ids;
     for (auto* x : p.getParameters()) ids.add(dynamic_cast<juce::AudioProcessorParameterWithID*>(x)->paramID);
-    CHECK(ids.joinIntoString(" ") == "volume pitchWheel modWheel dataSlider pressure controlPedal footSwitch1 footSwitch2");
+    CHECK(ids.joinIntoString(" ") == "volume pitchWheel modWheel dataSlider pressure controlPedal footSwitch1 footSwitch2 boost");
+    CHECK(std::abs(get(p, "boost") - 1 / 3.f) < 1e-6f);  // +6 dB
     CHECK(std::abs(get(p, "volume") - .8f) < 1e-6f && get(p, "pitchWheel") == .5f);
     for (int i = 2; i < 8; ++i) CHECK(p.getParameters()[i]->getValue() == 0);
 }
@@ -217,7 +218,7 @@ TEST(app_buses) {
                 sum += double(x[bus * 2 * 480]);
                 loud[bus] = std::max(loud[bus], std::abs(double(x[bus * 2 * 480])));
             }
-            wrong = std::max(wrong, std::abs(double(x[0]) - sum / 16));  // Mix is all pairs
+            wrong = std::max(wrong, std::abs(double(x[0]) - sum / 8));  // Mix is all pairs, 6 dB up
         }
     std::printf("  A %g, B %g, C %g, D %g; the mix is off by %g\n", loud[1], loud[2], loud[3], loud[4], wrong);
     CHECK(loud[1] > .01 && wrong < 1e-6);
@@ -758,7 +759,7 @@ TEST(app_panel_controls) {
     } gestures;
     p.addListener(&gestures);
     const struct { const char* id; float by, value; } drags[] = {
-        {"volume", 80, .5f}, {"dataSlider", -40, .25f}, {"modWheel", -70, .5f}, {"controlPedal", -500, 1}, {"modWheel", 500, 0}};
+        {"volume", 80, .5f}, {"dataSlider", -40, .25f}, {"modWheel", -70, .5f}, {"controlPedal", -500, 1}, {"modWheel", 500, 0}, {"pressure", -80, .5f}};
     set(p, "volume", 1);
     int n = 0;
     for (const auto& d : drags) {
@@ -829,6 +830,24 @@ TEST(app_panel_keys) {
         panel.post = [&](const PanelEvent& e) { end.push_back({int(e.kind), int(e.code), int(e.value)}); };
     }
     CHECK(end == (Sent{{2, 38, 0}}));  // the panel closed with a key down
+    Panel panel(p);
+    Mouse m(panel);
+    const auto key = juce::Point<float>(keys.getX() + 2, keys.getBottom() - 10);
+    m.down(key);
+    m.drag(key.translated(0, 6));
+    CHECK(get(p, "pressure") == 0);  // a hand that is not quite still
+    m.drag(key.translated(0, 48));
+    CHECK(std::abs(get(p, "pressure") - .5f) < .01f);
+    m.drag(key.translated(30, 200));  // on to the next key, still pressed
+    CHECK(get(p, "pressure") == 1);
+    m.up();
+    CHECK(get(p, "pressure") == 0);
+    CHECK(m.take() == (Sent{{2, 36, 121}, {2, 36, 0}, {2, 38, 127}, {2, 38, 0}}));
+    set(p, "pressure", .25f);  // the slider's
+    m.down(key);
+    m.drag(key.translated(0, 80));
+    m.up();
+    CHECK(get(p, "pressure") == .25f);
 }
 
 TEST(app_panel_screen) {
@@ -871,6 +890,74 @@ TEST(app_panel_screen) {
     juce::MemoryOutputStream png;
     juce::PNGImageFormat().writeImageToStream(painted(panel), png);
     dir.getChildFile("settings.png").replaceWithData(png.getData(), png.getDataSize());
+}
+
+TEST(app_panel_dark_display) {
+    if (noRoms()) return;
+    Folder f;
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    const auto rightPixels = [&](Panel& panel, bool dark) {
+        panel.setSize(2400, 1120);
+        const auto image = painted(panel);
+        int wrong = 0;
+        p.withEngine([&](k2::app::Engine& e) {
+            for (int y = 0; y < 64; ++y)
+                for (int x = 0; x < 240; ++x) {
+                    const auto c = image.getPixelAt(int(2 * (122 + (float(x) + .5f) * 2.25f)), int(2 * (62 + (float(y) + .5f) * 2.25f)));
+                    wrong += (dark ? c.getRed() > 160 : c.getRed() < 90) != e.machine().lcd.pixel(x, y);
+                }
+        });
+        return wrong == 0;
+    };
+    const auto click = [](Panel& panel, const char* text) {
+        for (auto* c : panel.settingsPage().getChildren())
+            if (auto* b = dynamic_cast<juce::TextButton*>(c); b && b->getButtonText() == text) return b->onClick(), true;
+        return false;
+    };
+    {
+        Panel panel(p);
+        CHECK(rightPixels(panel, false));
+        CHECK(click(panel, "Dark"));
+        panel.timerCallback();
+        CHECK(rightPixels(panel, true));
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream(painted(panel), png);
+        const auto dir = juce::File::getCurrentWorkingDirectory().getChildFile("build-app/panels");
+        dir.createDirectory();
+        dir.getChildFile("dark.png").replaceWithData(png.getData(), png.getDataSize());
+    }
+    Panel again(p);
+    CHECK(rightPixels(again, true));
+    CHECK(click(again, "Light"));
+    again.timerCallback();
+    CHECK(rightPixels(again, false));
+    CHECK(click(again, "+18 dB") && get(p, "boost") == 1);
+}
+
+TEST(app_thunder) {  // 129 PressForThunder! of v3.87C: the panel's pressure brings the rumble
+    if (noRoms()) return;
+    Folder f;
+    float low[2];
+    for (int pressed : {0, 1}) {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C");
+        play(p, 50, {{0, juce::MidiMessage::controllerEvent(1, 0, 1)}, {0, juce::MidiMessage::controllerEvent(1, 32, 1)}, {1, juce::MidiMessage::programChange(1, 29)}});
+        set(p, "pressure", float(pressed));
+        const auto all = play(p, 300, {{0, note(true, 48)}});
+        const size_t channels = size_t(p.getTotalNumOutputChannels());
+        double pole[4] = {}, sum = 0;
+        for (size_t block = 0; block < 300; ++block)
+            for (size_t i = 0; i < 480; ++i) {
+                double x = double(all[block * channels * 480 + i]);
+                for (double& s : pole) x = s += (x - s) * .01;  // some 80 Hz, four times
+                if (block >= 200) sum += x * x;
+            }
+        low[pressed] = float(std::sqrt(sum));
+    }
+    std::printf("  below 80 Hz: %.3f, pressed %.3f\n", double(low[0]), double(low[1]));
+    CHECK(low[1] > 5 * low[0]);
 }
 
 TEST(app_panel_works_the_machine) {  // through the queue, down to the OS
@@ -938,6 +1025,8 @@ TEST(app_old_project) {
         xml->deleteAllChildElementsWithTagName("DISKS");
         for (auto* e : xml->getChildByName("PARAMETERS")->getChildIterator())
             if (e->getStringAttribute("id") == "volume") e->setAttribute("value", 1.0);
+        auto* parameters = xml->getChildByName("PARAMETERS");
+        parameters->removeChildElement(parameters->getChildByAttribute("id", "boost"), true);  // came later
         CHECK(!xml->getChildByName("SAMPLES"));
         juce::AudioProcessor::copyXmlToBinary(*xml, old);
     }
@@ -946,7 +1035,7 @@ TEST(app_old_project) {
         K2Processor p(false);
         load(p, old);
         p.prepareToPlay(48000, 480);
-        CHECK(p.os() == "1.0C" && p.message().isEmpty() && chosen(p) == program && get(p, "volume") == 1);
+        CHECK(p.os() == "1.0C" && p.message().isEmpty() && chosen(p) == program && get(p, "volume") == 1 && get(p, "boost") == 0);
         CHECK(memoryIn(stateOf(p)).startsWith("1.0C:"));
     }
     useRoms(f, romsOf(f, "3.87C"));  // its version is missing

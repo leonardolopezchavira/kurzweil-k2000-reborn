@@ -47,7 +47,8 @@ public:
     // Audio thread:
     bool midi(const uint8_t* data, int size) { return machine_->midi(data, size); }  // enters before the next frame rendered
     void render(float* const out[10], int frames);  // Mix, A, B, C, D; a null pointer is left out
-    void setVolume(float position);                 // of Mix, 0 to 1
+    // Of Mix: the slider, 0 to 1, and a factor. Above 1 the peaks are held below full scale.
+    void setVolume(float position, float boost = 1);
     template <class F> void midiOut(F&& message) {  // after each render(): (frame in it, data, size)
         for (int i = 0; i < sentCount_; ++i)
             split_.feed(sent_[size_t(i)].byte, [&](const uint8_t* data, int size) { message(sent_[size_t(i)].frame, data, size); });
@@ -69,6 +70,8 @@ private:
     uint64_t frames_ = 0;  // machine frames rendered
     double gain_ = kFull, target_ = kFull, step_ = 0;
     int ramp_ = 0;
+    double limit_ = 1;     // what the peaks have brought the gain down to
+    bool hold_ = false;    // the peaks
 
     SpscRing<PanelEvent, 256> events_;
     std::array<std::atomic<int>, kControls> want_;
