@@ -5,12 +5,37 @@
 ## 1. ROM files
 
 K2000 Reborn runs the original software of the Kurzweil K2000. None of it is included: you need dumps of your K2000's
-ROMs, in one folder (or one level below it). Their names don't matter; they are known by their content. In all:
+ROMs, in one folder (or one level below it).
 
-- the engine ROMs, two files of 512 KB, of v3.87C or of v1.0C. One version is enough; with both you can switch;
-- for v3.87C, the setup ROMs, two files of 128 KB. v1.0C does without them;
-- the display's font, 1 KB, and the effects unit's ROM, 64 KB;
-- the eight sample ROMs, 1 MB each.
+The files can have any name: they are known by their content. The first column is what K2000 Reborn calls each one, for
+example when it says what is missing. The last column is a name such dumps often have.
+
+| Name | What it is | Size | Often found as |
+|---|---|---|---|
+| `eng387_hi` | Engine ROM, OS v3.87C, high half | 512 KB | `Kurzweil-Engine-387C-HI.dat` |
+| `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
+| `su_hi` | Setup ROM v12, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89…u5` |
+| `su_lo` | Setup ROM v12, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52…u2` |
+| `eng_hi` | Engine ROM, OS v1.0C, high half | 512 KB | `V1.0_HI.BIN` |
+| `eng_lo` | Engine ROM, OS v1.0C, low half | 512 KB | `V1.0_LO.BIN` |
+| `lcd_font` | The display's font | 1 KB | `lm24014w_0101.bin` |
+| `fx` | The effects unit's ROM | 64 KB | `K2audio,v,4.BIN` |
+| `pcm1h` | Sample ROM 1, high half | 1 MB | `k2m1h_25da__830106-01…u38` |
+| `pcm1l` | Sample ROM 1, low half | 1 MB | `k2m1l_20fe__830107-01…u43` |
+| `pcm2h` | Sample ROM 2, high half | 1 MB | `k2m2h_de34__830108-01…u39` |
+| `pcm2l` | Sample ROM 2, low half | 1 MB | `k2m2l_1bdf__830109-01…u44` |
+| `pcm3h` | Sample ROM 3, high half | 1 MB | `k2m3h_0e87__830110-01…u40` |
+| `pcm3l` | Sample ROM 3, low half | 1 MB | `k2m3l_3cde__830111-01…u46` |
+| `pcm4h` | Sample ROM 4, high half | 1 MB | `k2m4h_3f2d__830112-01…u42` |
+| `pcm4l` | Sample ROM 4, low half | 1 MB | `k2m4l_2e6d__830113-01…u47` |
+
+One OS version is enough; with both you can switch:
+
+- **v3.87C** needs `eng387_hi`, `eng387_lo`, `su_hi` and `su_lo`;
+- **v1.0C** needs `eng_hi` and `eng_lo`;
+- **both** need the font, the effects ROM and the eight sample ROMs.
+
+Other versions of these ROMs, such as v3.54 or the "J" ones, are not recognized.
 
 Unpack .zip files first.
 
