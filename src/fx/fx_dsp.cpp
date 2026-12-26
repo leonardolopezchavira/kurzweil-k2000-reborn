@@ -8,13 +8,14 @@ namespace {
 
 enum Source : uint8_t { TermAgain, Memory, Sum, Input, OldSum, MemoryKept, Kept, OldSumKept };
 
-// The low digit of an operation: the term that the next one adds or subtracts.
+// The low digit of an operation: the term that the next one adds or subtracts. 7 makes that nothing, but the term is shifted on
+// behind it, and a later 8, 9 or B goes on from there: this gives the coefficients of the firmware's filters exactly.
 struct Next {
     Source source;
     double gain;
 };
 constexpr Next kNext[16] = {{Memory, 1}, {Memory, .5}, {MemoryKept, .5}, {Input, 1}, {TermAgain, 0}, {TermAgain, 0},
-                            {TermAgain, 0}, {TermAgain, 0}, {TermAgain, .25}, {TermAgain, .5}, {OldSum, 1}, {TermAgain, .125},
+                            {TermAgain, 0}, {TermAgain, .125}, {TermAgain, .25}, {TermAgain, .5}, {OldSum, 1}, {TermAgain, .125},
                             {OldSumKept, 1}, {OldSum, .5}, {Kept, 1}, {Memory, .25}};
 
 }  // namespace
@@ -26,6 +27,7 @@ void FxDsp::reset() {
     count_ = 0;
     counterOn_ = false;
     base_ = last_ = 0;
+    skip_ = false;
     sum_ = term_ = read_ = store_ = kept_ = 0;
 }
 
@@ -41,15 +43,17 @@ void FxDsp::sample(double in, double out[2]) {
     const uint16_t* first = latch_[3] & 0x40 ? code : bank(4) + (count_ >> 2) * 16;
     double left = 0, right = 0, sum = sum_, term = term_, read = read_, store = store_, kept = kept_;
     uint16_t last = last_;
+    bool skip = skip_;
     for (int k = 0; k < 240; ++k) {
         const uint8_t op = uint8_t(k < 16 ? first[k] : code[k]);
         const bool second = k & 1;
         const double old = sum;
-        sum = std::clamp((op & 0x20 ? sum : 0) + (op & 0x10 ? term : -term), -1., 1.);
+        sum = std::clamp((op & 0x20 ? sum : 0) + (skip ? 0 : op & 0x10 ? term : -term), -1., 1.);
         if (!second && (op & 0x80 || (op & 15) == 3)) memory_[last] = store;
         if (op & 0x40) (second ? left : right) = sum;
         if (second && op & 0x80) store = sum > 1e-20 || sum < -1e-20 ? sum : 0;  // a tail must not fade into slow denormals
         const Next& next = kNext[op & 15];
+        skip = (op & 15) == 7;
         switch (next.source) {
             case TermAgain: term *= next.gain; break;
             case Memory: term = read * next.gain; break;
@@ -71,6 +75,7 @@ void FxDsp::sample(double in, double out[2]) {
     store_ = store;
     kept_ = kept;
     last_ = last;
+    skip_ = skip;
     ++base_;
     out[0] = left;
     out[1] = right;

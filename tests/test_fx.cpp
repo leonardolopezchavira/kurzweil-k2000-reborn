@@ -211,6 +211,18 @@ TEST(fx_loud) {
     CHECK(decibels(tail, 0, tail.size() - 4800, 4800) < -60);
 }
 
+TEST(fx_dies_away) {  // Swimming Delay has 20 % feedback, Cavernous Hall a long reverb: neither rings for ever
+    for (int effect : {37, 38}) {
+        auto fx = loaded(effect, 0);
+        if (!fx) return;
+        play(*fx, 1, .5);
+        const auto y = play(*fx, 12);
+        const double tail = decibels(y, 0, y.size() - 4800, 4800);
+        std::printf("  effect %d: %.1f dB after 12 s\n", effect, tail);
+        CHECK(tail < -90);
+    }
+}
+
 TEST(fx_silent_while_loading) {
     auto fx = loaded(4, 0);  // a long reverb
     if (!fx) return;

@@ -22,7 +22,7 @@ private:
     std::array<uint16_t, 2048> microcode_{};
     std::array<double, 65536> memory_{};
     uint8_t latch_[4] = {}, count_ = 0;
-    bool counterOn_ = false;
+    bool counterOn_ = false, skip_ = false;  // skip_: the next operation adds nothing
     uint16_t base_ = 0, last_ = 0;           // delay address of the newest sample; address of the instruction before
     double sum_ = 0, term_ = 0, read_ = 0, store_ = 0, kept_ = 0;
 };
