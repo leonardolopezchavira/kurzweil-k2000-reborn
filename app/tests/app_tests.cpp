@@ -723,6 +723,16 @@ TEST(app_panel_buttons) {
         for (const auto& b : Panel::items()) CHECK(&a == &b || !a.area().intersects(b.area()));
 }
 
+// The panel's own fonts, not whatever the system puts in their place, and every sign on the panel is in them.
+TEST(app_lettering) {
+    const juce::SharedResourcePointer<Lettering> letters;
+    for (const auto& font : {letters->regular(13), letters->slanted(13), letters->bold(13)}) {
+        CHECK(font.getTypefaceName().startsWith("Nimbus Sans"));
+        for (juce::juce_wchar c : {juce::juce_wchar('A'), juce::juce_wchar('/'), juce::juce_wchar(0x2212)}) CHECK(font.getTypefacePtr()->getNominalGlyphForCodepoint(c).value_or(0) != 0);
+    }
+    CHECK(letters->bold(13).getTypefacePtr() != letters->slanted(13).getTypefacePtr());
+}
+
 TEST(app_panel_pairs) {
     Folder f(false);
     K2Processor p(false);

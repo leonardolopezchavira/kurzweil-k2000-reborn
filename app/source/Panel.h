@@ -47,6 +47,7 @@ private:
     void tell(const juce::String& text);
 
     K2Processor& processor_;
+    juce::SharedResourcePointer<Lettering> letters_;
     SettingsPage settings_;
     k2::app::Picture picture_;
     juce::Image image_;

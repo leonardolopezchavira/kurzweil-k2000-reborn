@@ -9,7 +9,7 @@ namespace {
 using juce::Colour;
 using juce::Rectangle;
 
-enum Kind { Plain, Small, Bold };
+enum Kind { Main, Second, Bold };
 struct Label {
     const char* text;
     float x, y;  // the middle of the baseline
@@ -35,20 +35,20 @@ constexpr PanelItem kItems[] = {
 };
 
 constexpr Label kLabels[] = {
-    {"Chan/Bank", 59, 76, Plain}, {"Edit", 59, 226, Plain}, {"Exit", 719, 226, Plain}, {"Program", 141, 299, Plain},
-    {"Setup", 209, 299, Plain}, {"Q Access", 277, 299, Plain}, {"Effects", 345, 299, Plain},
-    {"MIDI", 413, 299, Plain}, {"Master", 481, 299, Plain}, {"Song", 549, 299, Plain}, {"Disk", 617, 299, Plain},
-    {"\xe2\x88\x92", 877, 193, Bold}, {"+", 933, 193, Bold}, {"1", 1029, 69, Bold}, {"ABC", 1029, 86, Small},
-    {"2", 1087, 69, Bold}, {"DEF", 1087, 86, Small}, {"3", 1145, 69, Bold}, {"GHI", 1145, 86, Small},
-    {"4", 1029, 109, Bold}, {"JKL", 1029, 126, Small}, {"5", 1087, 109, Bold}, {"MNO", 1087, 126, Small},
-    {"6", 1145, 109, Bold}, {"PQR", 1145, 126, Small}, {"7", 1029, 149, Bold}, {"STU", 1029, 166, Small},
-    {"8", 1087, 149, Bold}, {"VWX", 1087, 166, Small}, {"9", 1145, 149, Bold}, {"YZ", 1145, 166, Small},
-    {"+/\xe2\x88\x92", 1029, 189, Bold}, {"UPPER/lower", 1029, 206, Small}, {"0", 1087, 189, Bold},
-    {"0-9", 1087, 206, Small}, {"CLR", 1145, 189, Bold}, {"Space", 1145, 206, Small}, {"Cancel", 1038, 256, Plain},
-    {"Enter", 1136, 256, Plain}, {"Settings", 1127, 289, Bold}, {"Volume", 36, 532, Plain},
-    {"Data", 82, 532, Plain}, {"Pitch", 124, 532, Plain}, {"Mod", 162, 532, Plain}, {"Pressure", 204, 532, Plain}, {"Pedal", 250, 532, Plain},
-    {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Plain}, {"Pedals", 304, 532, Plain},
-    {"Floppy", 367, 544, Plain}, {"SCSI 0", 639, 544, Plain}, {"SCSI 1", 921, 544, Plain},
+    {"Chan/Bank", 59, 76, Main}, {"Edit", 59, 226, Main}, {"Exit", 719, 226, Main}, {"Program", 141, 299, Main},
+    {"Setup", 209, 299, Main}, {"Q Access", 277, 299, Main}, {"Effects", 345, 299, Main},
+    {"MIDI", 413, 299, Bold}, {"Master", 481, 299, Main}, {"Song", 549, 299, Main}, {"Disk", 617, 299, Main},
+    {"\xe2\x88\x92", 877, 193, Bold}, {"+", 933, 193, Bold}, {"1", 1029, 69, Bold}, {"ABC", 1029, 86, Second},
+    {"2", 1087, 69, Bold}, {"DEF", 1087, 86, Second}, {"3", 1145, 69, Bold}, {"GHI", 1145, 86, Second},
+    {"4", 1029, 109, Bold}, {"JKL", 1029, 126, Second}, {"5", 1087, 109, Bold}, {"MNO", 1087, 126, Second},
+    {"6", 1145, 109, Bold}, {"PQR", 1145, 126, Second}, {"7", 1029, 149, Bold}, {"STU", 1029, 166, Second},
+    {"8", 1087, 149, Bold}, {"VWX", 1087, 166, Second}, {"9", 1145, 149, Bold}, {"YZ", 1145, 166, Second},
+    {"+/\xe2\x88\x92", 1029, 189, Bold}, {"UPPER/lower", 1029, 206, Second}, {"0", 1087, 189, Bold},
+    {"0-9", 1087, 206, Second}, {"CLR", 1145, 189, Bold}, {"Space", 1145, 206, Second}, {"Cancel", 1038, 236.5f, Main},
+    {"Enter", 1136, 236.5f, Main}, {"Settings", 1127, 289.5f, Main}, {"Volume", 36, 532, Main},
+    {"Data", 82, 532, Main}, {"Pitch", 124, 532, Main}, {"Mod", 162, 532, Main}, {"Pressure", 204, 532, Main}, {"Pedal", 250, 532, Main},
+    {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Main}, {"Pedals", 304, 532, Main},
+    {"Floppy", 367, 544, Main}, {"SCSI 0", 639, 544, Main}, {"SCSI 1", 921, 544, Main},
 };
 
 constexpr float kSliderTop = 330, kSliderEnd = 510, kTravelTop = 336, kTravelEnd = 504;  // of the sliders, and the wheels
@@ -97,10 +97,6 @@ int keyAt(juce::Point<float> p) {
         for (int k = 36; k <= 96; ++k)
             if (isBlack(k) == black && keyArea(k).contains(p)) return k;
     return -1;
-}
-
-juce::Font font(float size, bool bold = false) {
-    return juce::Font(juce::FontOptions("Arial", 10, bold ? juce::Font::bold : juce::Font::plain).withPointHeight(size));
 }
 
 }  // namespace
@@ -185,16 +181,16 @@ Rectangle<float> Panel::handle(const PanelItem& i) const {
 void Panel::paint(juce::Graphics& g) {
     g.addTransform(juce::AffineTransform::scale(float(getWidth()) / kWidth));
     g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-    const Colour edge(0xff0b0c0e), text(0xffd9dce1);
+    const Colour edge(0xff0b0c0e), cream(0xfff2eddc), green(0xff4db071);
     g.fillAll(Colour(0xff1b1d21));
     g.setColour(Colour(0xff26292e));
     g.fillRoundedRectangle(8, 8, 1184, 300, 6);
-    g.setColour(juce::Colours::white);
-    g.setFont(font(20, true));
-    g.drawSingleLineText("K2000 Reborn", 28, 36);
+    g.setColour(cream);
+    letters_->draw(g, "K2000", 28, 36, 24, false);
+    letters_->draw(g, "Reborn", 92, 36, 24, false);
     if (os_.isNotEmpty()) {
-        g.setColour(text);
-        g.setFont(font(12));
+        g.setColour(green);
+        g.setFont(letters_->regular(14));
         g.drawSingleLineText("OS v" + os_, 172, 36);
     }
 
@@ -206,12 +202,12 @@ void Panel::paint(juce::Graphics& g) {
         g.setColour(kLooks[dark_].paper);
         g.fillRect(display());
         g.setColour(kLooks[dark_].ink);
-        g.setFont(font(15));
+        g.setFont(letters_->regular(17));
         g.drawFittedText(message_, display().reduced(16).toNearestInt(), juce::Justification::centred, 5);
     }
     if (on_ && message_.isNotEmpty()) {
         g.setColour(Colour(0xffffc060));
-        g.setFont(font(12));
+        g.setFont(letters_->regular(14));
         g.drawFittedText(message_, 250, 14, 920, 32, juce::Justification::centredLeft, 2);
     }
 
@@ -233,8 +229,8 @@ void Panel::paint(juce::Graphics& g) {
             const auto& name = disks_[size_t(d)];
             g.setColour(Colour(0xff0c0d0f));
             g.fillRoundedRectangle(i.area(), 3);
-            g.setColour(name.isEmpty() ? Colour(0xff6d737d) : text);
-            g.setFont(font(11));
+            g.setColour(name.isEmpty() ? Colour(0xff6d737d) : cream);
+            g.setFont(letters_->regular(13));
             g.drawText(name.isEmpty() ? "Empty" : name, i.area().reduced(8, 0), juce::Justification::centredLeft);
             continue;
         }
@@ -256,9 +252,14 @@ void Panel::paint(juce::Graphics& g) {
         g.fillPath(arrow, juce::AffineTransform::rotation(float(turn) * juce::MathConstants<float>::halfPi).translated(c));
     }
     for (const auto& l : kLabels) {
-        g.setColour(l.kind == Bold ? juce::Colours::white : l.kind == Small ? Colour(0xff9aa0aa) : text);
-        g.setFont(font(l.kind == Bold ? 12.f : l.kind == Small ? 9.f : 11.f, l.kind == Bold));
-        g.drawSingleLineText(juce::CharPointer_UTF8(l.text), juce::roundToInt(l.x), juce::roundToInt(l.y), juce::Justification::horizontallyCentred);
+        const juce::String words = juce::CharPointer_UTF8(l.text);
+        g.setColour(l.kind == Second ? green : cream);
+        if (l.kind == Main) {
+            letters_->draw(g, words, l.x, l.y, 13);
+            continue;
+        }
+        g.setFont(l.kind == Bold ? letters_->bold(13) : letters_->regular(11.5f));
+        g.drawSingleLineText(words, juce::roundToInt(l.x), juce::roundToInt(l.y), juce::Justification::horizontallyCentred);
     }
 
     g.setColour(Colour(0xff3a3e45));

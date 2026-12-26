@@ -3,6 +3,7 @@
 #include "Processor.h"
 
 SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
+    setLookAndFeel(&look_);
     for (auto* b : {&folder_, &restart_, &erase_, &close_}) addAndMakeVisible(b);
     folder_.onClick = [this] { chooseFolder(); };
     restart_.onClick = [this] {
@@ -58,6 +59,8 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
     add(boosts_);
 }
 
+SettingsPage::~SettingsPage() { setLookAndFeel(nullptr); }
+
 void SettingsPage::showChoices() {
     for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setToggleState(processor_.settings().getBoolValue("darkDisplay") == (i > 0), juce::dontSendNotification);
     const auto* boost = processor_.params().getRawParameterValue("boost");
@@ -102,25 +105,26 @@ void SettingsPage::paint(juce::Graphics& g) {
     g.fillAll(juce::Colour(0xf8202328));
     const auto line = [&](const juce::String& text, int x, int y, int size, juce::uint32 colour) {
         g.setColour(juce::Colour(colour));
-        g.setFont(juce::Font(juce::FontOptions("Arial", 10, juce::Font::plain).withPointHeight(float(size))));
+        g.setFont(look_.letters->regular(float(size)));
         g.drawFittedText(text, x, y, 1120 - x, 40, juce::Justification::topLeft, 2, 1);
     };
     const auto folder = processor_.romFolder();
-    line("Settings", 80, 50, 24, 0xffffffff);
-    line(folder == juce::File() ? "None chosen yet. The files of one OS version are enough, v3.87C or v1.0C; their names don't matter." : folder.getFullPathName(), 80, 142, 13, 0xffd9dce1);
-    if (error_.isNotEmpty()) line(error_, 80, 170, 13, 0xffffc060);
-    else line(processor_.addForOther(), 80, 170, 13, 0xffd9dce1);
-    line("Each version has its own memory.", 320, 219, 13, 0xffd9dce1);
-    line("Power off and on. The memory stays.", 320, 264, 13, 0xffd9dce1);
-    line("Back to the factory's memory.", 320, 309, 13, 0xffd9dce1);
-    line("Display", 640, 219, 13, 0xffd9dce1);
-    line("Level", 640, 264, 13, 0xffd9dce1);
-    line("Of the mix. The peaks are held below full scale, except at 0 dB.", 740, 294, 13, 0xffd9dce1);
+    g.setColour(juce::Colour(0xfff2eddc));
+    look_.letters->draw(g, "Settings", 80, 74, 28, false);
+    line(folder == juce::File() ? "None chosen yet. The files of one OS version are enough, v3.87C or v1.0C; their names don't matter." : folder.getFullPathName(), 80, 142, 15, 0xfff2eddc);
+    if (error_.isNotEmpty()) line(error_, 80, 170, 15, 0xffffc060);
+    else line(processor_.addForOther(), 80, 170, 15, 0xfff2eddc);
+    line("Each version has its own memory.", 320, 219, 15, 0xfff2eddc);
+    line("Power off and on. The memory stays.", 320, 264, 15, 0xfff2eddc);
+    line("Back to the factory's memory.", 320, 309, 15, 0xfff2eddc);
+    line("Display", 640, 219, 15, 0xfff2eddc);
+    line("Level", 640, 264, 15, 0xfff2eddc);
+    line("Of the mix. The peaks are held below full scale, except at 0 dB.", 740, 294, 15, 0xfff2eddc);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."
-                                   : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 13, 0xffd9dce1);
+                                   : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 15, 0xfff2eddc);
     line("On the panel: drag a held key downward to press it harder. A right click presses a button together with its neighbour (arrows, Chan/Bank, plus and minus, soft 1+2, 3+4, 5+6), "
          "or holds a foot switch. The mouse wheel over the display turns the Alpha Wheel. "
-         "Disks: click a drive below the keyboard, or drop files on the window; then load on the Disk page.", 80, 390, 13, 0xffd9dce1);
+         "Disks: click a drive below the keyboard, or drop files on the window; then load on the Disk page.", 80, 390, 15, 0xfff2eddc);
     line("K2000 Reborn " K2_VERSION ". Copyright (C) 2026 Anthony C. Bartman. Free software under the AGPLv3, without any warranty. "
-         "Not affiliated with Kurzweil or Young Chang.", 80, 450, 12, 0xff9aa0aa);
+         "Not affiliated with Kurzweil or Young Chang.", 80, 450, 14, 0xff9aa0aa);
 }

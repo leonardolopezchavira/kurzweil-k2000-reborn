@@ -68,4 +68,6 @@ hear the vibes program:
 
 `k2emu` alone lists its options.
 
+The panel's lettering is Nimbus Sans Narrow, copyright (URW)++ Design & Development, AGPLv3 with a font exception.
+
 Licence: AGPLv3. Not affiliated with Kurzweil or Young Chang.

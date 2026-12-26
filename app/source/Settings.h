@@ -4,11 +4,14 @@
 
 #include <array>
 
+#include "Lettering.h"
+
 class K2Processor;
 
 class SettingsPage : public juce::Component {
 public:
     explicit SettingsPage(K2Processor&);
+    ~SettingsPage() override;
     void open();
     void paint(juce::Graphics&) override;
     void resized() override;
@@ -16,6 +19,10 @@ public:
 private:
     void showChoices();
     void chooseFolder();
+    struct Look : juce::LookAndFeel_V4 {
+        juce::Font getTextButtonFont(juce::TextButton&, int) override { return letters->slanted(15); }
+        juce::SharedResourcePointer<Lettering> letters;
+    } look_;
     K2Processor& processor_;
     juce::TextButton folder_{"Choose the ROM folder..."}, restart_{"Restart machine"}, erase_{"Erase memory..."}, close_{"Close"};
     std::array<juce::TextButton, 2> os_;  // as in kOsVersions

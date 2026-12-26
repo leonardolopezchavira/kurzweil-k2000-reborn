@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560"><rect x="0" y="0" width="1200" height="560" rx="0" fill="#1b1d21" stroke="#0b0c0e"/>
 <rect x="8" y="8" width="1184" height="300" rx="6" fill="#26292e" stroke="#0b0c0e"/>
-<text x="28" y="36" font-size="20" fill="#fff" text-anchor="start" font-family="Arial" font-weight="bold">K2000 Reborn</text>
+<text x="28" y="36" font-size="24" fill="#f2eddc" text-anchor="start" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">K</tspan>2000 <tspan font-weight="bold">R</tspan>eborn</text>
 <rect x="110" y="50" width="564" height="168" rx="4" fill="#08090a" stroke="#0b0c0e"/>
 <rect id="lcd" x="122" y="62" width="540" height="144" rx="0" fill="#b9cfe8" stroke="#0b0c0e"/>
 <text x="122" y="76" font-size="16" xml:space="preserve" textLength="513.0" font-family="Courier New" fill="#14233f">ProgramMode&#160;&#160;&#160;&#160;Xpose:0ST&#160;&#160;&#160;&lt;&gt;Channel:1</text>
@@ -15,11 +15,11 @@
 <text x="59.0" y="97.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9650;</text>
 <rect id="chan-" x="40" y="120" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <text x="59.0" y="133.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9660;</text>
-<text x="59" y="76" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Chan/Bank</text>
+<text x="59" y="76" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">C</tspan>han/Bank</text>
 <rect id="edit" x="40" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="59" y="226" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Edit</text>
+<text x="59" y="226" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">E</tspan>dit</text>
 <rect id="exit" x="700" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="719" y="226" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Exit</text>
+<text x="719" y="226" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">E</tspan>xit</text>
 <rect id="soft1" x="148" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <rect id="soft2" x="238" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <rect id="soft3" x="328" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
@@ -27,28 +27,28 @@
 <rect id="soft5" x="508" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <rect id="soft6" x="598" y="232" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <rect id="program" x="122" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="141.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Program</text>
+<text x="141.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">P</tspan>rogram</text>
 <circle id="led-program" cx="171" cy="277" r="4" fill="#ff4030"/>
 <rect id="setup" x="190" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="209.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Setup</text>
+<text x="209.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>etup</text>
 <circle id="led-setup" cx="239" cy="277" r="4" fill="#4a1712"/>
 <rect id="quickaccess" x="258" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="277.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Q Access</text>
+<text x="277.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">Q</tspan> Access</text>
 <circle id="led-quickaccess" cx="307" cy="277" r="4" fill="#4a1712"/>
 <rect id="effects" x="326" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="345.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Effects</text>
+<text x="345.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">E</tspan>ffects</text>
 <circle id="led-effects" cx="375" cy="277" r="4" fill="#4a1712"/>
 <rect id="midi" x="394" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="413.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">MIDI</text>
+<text x="413.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">MIDI</text>
 <circle id="led-midi" cx="443" cy="277" r="4" fill="#4a1712"/>
 <rect id="master" x="462" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="481.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Master</text>
+<text x="481.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">M</tspan>aster</text>
 <circle id="led-master" cx="511" cy="277" r="4" fill="#4a1712"/>
 <rect id="song" x="530" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="549.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Song</text>
+<text x="549.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>ong</text>
 <circle id="led-song" cx="579" cy="277" r="4" fill="#4a1712"/>
 <rect id="disk" x="598" y="268" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="617.0" y="299" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Disk</text>
+<text x="617.0" y="299" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">D</tspan>isk</text>
 <circle id="led-disk" cx="647" cy="277" r="4" fill="#4a1712"/>
 <rect id="up" x="745" y="70" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
 <text x="764.0" y="83.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9650;</text>
@@ -60,75 +60,75 @@
 <text x="764.0" y="139.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9660;</text>
 <circle id="wheel" cx="905" cy="112" r="50" fill="#3a3e45" stroke="#0b0c0e" stroke-width="2"/><circle cx="905" cy="82" r="13" fill="#23262b"/>
 <rect id="minus" x="858" y="180" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="877.0" y="193.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#8722;</text>
+<text x="877.0" y="193.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">&#8722;</text>
 <rect id="plus" x="914" y="180" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="933.0" y="193.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">+</text>
+<text x="933.0" y="193.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">+</text>
 <rect id="1" x="1010" y="56" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1029.0" y="69.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">1</text>
-<text x="1029.0" y="86" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">ABC</text>
+<text x="1029.0" y="69.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">1</text>
+<text x="1029.0" y="86" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">ABC</text>
 <rect id="2" x="1068" y="56" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1087.0" y="69.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">2</text>
-<text x="1087.0" y="86" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">DEF</text>
+<text x="1087.0" y="69.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">2</text>
+<text x="1087.0" y="86" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">DEF</text>
 <rect id="3" x="1126" y="56" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1145.0" y="69.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">3</text>
-<text x="1145.0" y="86" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">GHI</text>
+<text x="1145.0" y="69.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">3</text>
+<text x="1145.0" y="86" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">GHI</text>
 <rect id="4" x="1010" y="96" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1029.0" y="109.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">4</text>
-<text x="1029.0" y="126" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">JKL</text>
+<text x="1029.0" y="109.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">4</text>
+<text x="1029.0" y="126" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">JKL</text>
 <rect id="5" x="1068" y="96" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1087.0" y="109.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">5</text>
-<text x="1087.0" y="126" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">MNO</text>
+<text x="1087.0" y="109.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">5</text>
+<text x="1087.0" y="126" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">MNO</text>
 <rect id="6" x="1126" y="96" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1145.0" y="109.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">6</text>
-<text x="1145.0" y="126" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">PQR</text>
+<text x="1145.0" y="109.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">6</text>
+<text x="1145.0" y="126" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">PQR</text>
 <rect id="7" x="1010" y="136" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1029.0" y="149.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">7</text>
-<text x="1029.0" y="166" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">STU</text>
+<text x="1029.0" y="149.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">7</text>
+<text x="1029.0" y="166" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">STU</text>
 <rect id="8" x="1068" y="136" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1087.0" y="149.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">8</text>
-<text x="1087.0" y="166" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">VWX</text>
+<text x="1087.0" y="149.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">8</text>
+<text x="1087.0" y="166" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">VWX</text>
 <rect id="9" x="1126" y="136" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1145.0" y="149.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">9</text>
-<text x="1145.0" y="166" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">YZ</text>
+<text x="1145.0" y="149.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">9</text>
+<text x="1145.0" y="166" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">YZ</text>
 <rect id="plusminus" x="1010" y="176" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1029.0" y="189.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">+/&#8722;</text>
-<text x="1029.0" y="206" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">UPPER/lower</text>
+<text x="1029.0" y="189.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">+/&#8722;</text>
+<text x="1029.0" y="206" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">UPPER/lower</text>
 <rect id="0" x="1068" y="176" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1087.0" y="189.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">0</text>
-<text x="1087.0" y="206" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">0-9</text>
+<text x="1087.0" y="189.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">0</text>
+<text x="1087.0" y="206" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">0-9</text>
 <rect id="clear" x="1126" y="176" width="38" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1145.0" y="189.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">CLR</text>
-<text x="1145.0" y="206" font-size="9" fill="#9aa0aa" text-anchor="middle" font-family="Arial" font-weight="normal">Space</text>
+<text x="1145.0" y="189.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">CLR</text>
+<text x="1145.0" y="206" font-size="11.5" fill="#4db071" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow">Space</text>
 <rect id="cancel" x="1010" y="222" width="56" height="20" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1038" y="256" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Cancel</text>
+<text x="1038" y="236.5" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">C</tspan>ancel</text>
 <rect id="enter" x="1108" y="222" width="56" height="20" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1136" y="256" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Enter</text>
+<text x="1136" y="236.5" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">E</tspan>nter</text>
 <rect id="settings" x="1090" y="276" width="74" height="18" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="1127.0" y="289.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">Settings</text>
+<text x="1127.0" y="289.5" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>ettings</text>
 <rect x="33" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
 <rect id="volume" x="20" y="330" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="36" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Volume</text>
+<text x="36" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">V</tspan>olume</text>
 <rect x="79" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
 <rect id="dataSlider" x="66" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="82" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Data</text>
+<text x="82" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">D</tspan>ata</text>
 <rect x="109" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
 <rect id="pitchWheel" x="112" y="406" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
-<text x="124" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pitch</text>
+<text x="124" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">P</tspan>itch</text>
 <rect x="147" y="336" width="30" height="168" rx="8" fill="#111316" stroke="#0b0c0e"/>
 <rect id="modWheel" x="150" y="476" width="24" height="28" rx="5" fill="#6d737d" stroke="#0b0c0e"/>
-<text x="162" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Mod</text>
+<text x="162" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">M</tspan>od</text>
 <rect x="201" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
 <rect id="pressure" x="188" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="204" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pressure</text>
+<text x="204" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">P</tspan>ressure</text>
 <rect x="247" y="330" width="6" height="180" rx="3" fill="#0c0d0f" stroke="#0b0c0e"/>
 <rect id="controlPedal" x="234" y="490" width="32" height="20" rx="3" fill="#8b919b" stroke="#0b0c0e"/>
-<text x="250" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pedal</text>
+<text x="250" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">P</tspan>edal</text>
 <rect id="footSwitch1" x="282" y="362" width="44" height="22" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="304.0" y="377.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">1</text>
+<text x="304.0" y="377.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">1</text>
 <rect id="footSwitch2" x="282" y="420" width="44" height="22" rx="3" fill="#4b4f57" stroke="#0b0c0e"/>
-<text x="304.0" y="435.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">2</text>
-<text x="304" y="356" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Switch</text>
-<text x="304" y="532" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial" font-weight="normal">Pedals</text>
+<text x="304.0" y="435.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">2</text>
+<text x="304" y="356" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>witch</text>
+<text x="304" y="532" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">P</tspan>edals</text>
 <g id="keyboard">
 <rect x="346.00" y="330" width="23.06" height="190" fill="#f3f1ea" stroke="#333"/>
 <rect x="369.06" y="330" width="23.06" height="190" fill="#f3f1ea" stroke="#333"/>
@@ -192,10 +192,10 @@
 <rect x="1099.92" y="330" width="13.83" height="118" fill="#15161a"/>
 <rect x="1122.97" y="330" width="13.83" height="118" fill="#15161a"/>
 </g>
-<text x="367" y="544" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial">Floppy</text>
+<text x="367" y="544" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">F</tspan>loppy</text>
 <rect id="floppy" x="390" y="530" width="220" height="20" rx="3" fill="#0c0d0f"/>
-<text x="639" y="544" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial">SCSI 0</text>
+<text x="639" y="544" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>CSI 0</text>
 <rect id="scsi0" x="662" y="530" width="230" height="20" rx="3" fill="#0c0d0f"/>
-<text x="921" y="544" font-size="11" fill="#d9dce1" text-anchor="middle" font-family="Arial">SCSI 1</text>
+<text x="921" y="544" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic"><tspan font-weight="bold">S</tspan>CSI 1</text>
 <rect id="scsi1" x="944" y="530" width="230" height="20" rx="3" fill="#0c0d0f"/>
 </svg>
