@@ -723,6 +723,17 @@ TEST(app_panel_buttons) {
         for (const auto& b : Panel::items()) CHECK(&a == &b || !a.area().intersects(b.area()));
 }
 
+TEST(app_panel_arrows) {  // hollow for Chan/Bank, filled for the cursor, as on the real one
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    panel.setSize(2400, 1120);
+    const auto image = painted(panel);
+    const auto inside = [&](const char* id) { return image.getPixelAt(int(2 * middle(id).x), int(2 * middle(id).y)).getBrightness(); };
+    for (const char* id : {"chan+", "chan-"}) CHECK(inside(id) < .4f);
+    for (const char* id : {"up", "down", "left", "right"}) CHECK(inside(id) > .8f);
+}
+
 // The panel's own fonts, not whatever the system puts in their place, and every sign on the panel is in them.
 TEST(app_lettering) {
     const juce::SharedResourcePointer<Lettering> letters;

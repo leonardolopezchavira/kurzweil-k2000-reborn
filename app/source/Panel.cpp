@@ -17,13 +17,13 @@ struct Label {
 };
 
 constexpr PanelItem kItems[] = {
-    {"chan+", 40, 84, 38, 18}, {"chan-", 40, 120, 38, 18}, {"edit", 40, 232, 38, 18}, {"exit", 700, 232, 38, 18},
+    {"chan+", 40, 84, 38, 18}, {"chan-", 40, 120, 38, 18}, {"edit", 40, 232, 38, 18}, {"exit", 676, 232, 38, 18},
     {"soft1", 148, 232, 38, 18}, {"soft2", 238, 232, 38, 18}, {"soft3", 328, 232, 38, 18},
     {"soft4", 418, 232, 38, 18}, {"soft5", 508, 232, 38, 18}, {"soft6", 598, 232, 38, 18},
     {"program", 122, 268, 38, 18}, {"setup", 190, 268, 38, 18}, {"quickaccess", 258, 268, 38, 18},
     {"effects", 326, 268, 38, 18}, {"midi", 394, 268, 38, 18}, {"master", 462, 268, 38, 18},
-    {"song", 530, 268, 38, 18}, {"disk", 598, 268, 38, 18}, {"up", 745, 70, 38, 18}, {"left", 716, 98, 38, 18},
-    {"right", 774, 98, 38, 18}, {"down", 745, 126, 38, 18}, {"minus", 858, 180, 38, 18}, {"plus", 914, 180, 38, 18},
+    {"song", 530, 268, 38, 18}, {"disk", 598, 268, 38, 18}, {"up", 773, 70, 38, 18}, {"left", 744, 98, 38, 18},
+    {"right", 802, 98, 38, 18}, {"down", 773, 126, 38, 18}, {"minus", 883, 180, 38, 18}, {"plus", 939, 180, 38, 18},
     {"1", 1010, 56, 38, 18}, {"2", 1068, 56, 38, 18}, {"3", 1126, 56, 38, 18}, {"4", 1010, 96, 38, 18},
     {"5", 1068, 96, 38, 18}, {"6", 1126, 96, 38, 18}, {"7", 1010, 136, 38, 18}, {"8", 1068, 136, 38, 18},
     {"9", 1126, 136, 38, 18}, {"plusminus", 1010, 176, 38, 18}, {"0", 1068, 176, 38, 18},
@@ -35,10 +35,10 @@ constexpr PanelItem kItems[] = {
 };
 
 constexpr Label kLabels[] = {
-    {"Chan/Bank", 59, 76, Main}, {"Edit", 59, 226, Main}, {"Exit", 719, 226, Main}, {"Program", 141, 299, Main},
+    {"Chan/Bank", 59, 76, Main}, {"Edit", 59, 226, Main}, {"Exit", 695, 226, Main}, {"Program", 141, 299, Main},
     {"Setup", 209, 299, Main}, {"Q Access", 277, 299, Main}, {"Effects", 345, 299, Main},
     {"MIDI", 413, 299, Bold}, {"Master", 481, 299, Main}, {"Song", 549, 299, Main}, {"Disk", 617, 299, Main},
-    {"\xe2\x88\x92", 877, 193, Bold}, {"+", 933, 193, Bold}, {"1", 1029, 69, Bold}, {"ABC", 1029, 86, Second},
+    {"\xe2\x88\x92", 902, 193, Bold}, {"+", 958, 193, Bold}, {"1", 1029, 69, Bold}, {"ABC", 1029, 86, Second},
     {"2", 1087, 69, Bold}, {"DEF", 1087, 86, Second}, {"3", 1145, 69, Bold}, {"GHI", 1145, 86, Second},
     {"4", 1029, 109, Bold}, {"JKL", 1029, 126, Second}, {"5", 1087, 109, Bold}, {"MNO", 1087, 126, Second},
     {"6", 1145, 109, Bold}, {"PQR", 1145, 126, Second}, {"7", 1029, 149, Bold}, {"STU", 1029, 166, Second},
@@ -50,6 +50,10 @@ constexpr Label kLabels[] = {
     {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Main}, {"Pedals", 304, 532, Main},
     {"Floppy", 367, 544, Main}, {"SCSI 0", 639, 544, Main}, {"SCSI 1", 921, 544, Main},
 };
+
+// The green lines: left and right end of each, over the display, the arrows, the wheel and the numbers.
+constexpr float kLines[][2] = {{28, 728}, {742, 862}, {876, 992}, {1006, 1180}};
+constexpr float kLineTop = 43, kLineEnd = 246;
 
 constexpr float kSliderTop = 330, kSliderEnd = 510, kTravelTop = 336, kTravelEnd = 504;  // of the sliders, and the wheels
 struct Look {
@@ -185,6 +189,17 @@ void Panel::paint(juce::Graphics& g) {
     g.fillAll(Colour(0xff1b1d21));
     g.setColour(Colour(0xff26292e));
     g.fillRoundedRectangle(8, 8, 1184, 300, 6);
+    g.setColour(green);
+    for (const auto [left, right] : kLines) {
+        juce::Path line, tab;
+        line.startNewSubPath(left + 3, kLineTop);
+        line.lineTo(right - 8, kLineTop);
+        line.quadraticTo(right, kLineTop, right, kLineTop + 8);
+        line.lineTo(right, kLineEnd);
+        g.strokePath(line, juce::PathStrokeType(1.5f));
+        tab.addQuadrilateral(left + 4, kLineTop, left + 18, kLineTop, left + 14, kLineTop + 6, left, kLineTop + 6);
+        g.fillPath(tab);
+    }
     g.setColour(cream);
     letters_->draw(g, "K2000", 28, 36, 24, false);
     letters_->draw(g, "Reborn", 92, 36, 24, false);
@@ -208,7 +223,7 @@ void Panel::paint(juce::Graphics& g) {
     if (on_ && message_.isNotEmpty()) {
         g.setColour(Colour(0xffffc060));
         g.setFont(letters_->regular(14));
-        g.drawFittedText(message_, 250, 14, 920, 32, juce::Justification::centredLeft, 2);
+        g.drawFittedText(message_, 250, 9, 920, 32, juce::Justification::centredLeft, 2);
     }
 
     for (const auto& i : kItems) {
@@ -235,10 +250,13 @@ void Panel::paint(juce::Graphics& g) {
             continue;
         }
         const bool down = b ? std::find(pressed_.begin(), pressed_.end(), int(b->code)) != pressed_.end() : isSwitch(i) && parameter(i.id)->getValue() > .5f;
-        g.setColour(down ? Colour(0xff8b929e) : Colour(0xff4b4f57));
-        g.fillRoundedRectangle(i.area(), 3);
-        g.setColour(edge);
-        g.drawRoundedRectangle(i.area(), 3, 1);
+        g.setColour(Colour(0xff060708));  // the recess, the button in it, and the light on its upper edge
+        g.fillRoundedRectangle(i.area().expanded(1), 4);
+        const Colour face(down ? 0xff6b7280 : 0xff2d3138);
+        g.setGradientFill(juce::ColourGradient::vertical(face.brighter(.12f), i.y, face.darker(.15f), i.y + i.h));
+        g.fillRoundedRectangle(i.area().reduced(.5f), 3);
+        g.setColour(face.brighter(.45f));
+        g.fillRect(i.x + 3, i.y + 1, i.w - 6, 1.f);
         if (b && int(b->code) >> 3 == 8) {
             g.setColour(on_ && picture_.leds >> (int(b->code) & 7) & 1 ? Colour(0xffff4030) : Colour(0xff4a1712));
             g.fillEllipse(i.x + 45, i.y + 5, 8, 8);
@@ -246,10 +264,16 @@ void Panel::paint(juce::Graphics& g) {
         const auto c = i.area().getCentre();
         const int turn = is(i, "up") || is(i, "chan+") ? 0 : is(i, "right") ? 1 : is(i, "down") || is(i, "chan-") ? 2 : is(i, "left") ? 3 : -1;
         if (turn < 0) continue;
+        const auto place = juce::AffineTransform::rotation(float(turn) * juce::MathConstants<float>::halfPi).translated(c);
         juce::Path arrow;
-        arrow.addTriangle(0, -4, 5, 4, -5, 4);
-        g.setColour(juce::Colours::white);
-        g.fillPath(arrow, juce::AffineTransform::rotation(float(turn) * juce::MathConstants<float>::halfPi).translated(c));
+        g.setColour(cream);
+        if (is(i, "chan+") || is(i, "chan-")) {  // wide and hollow
+            arrow.addTriangle(0, -4, 9, 4, -9, 4);
+            g.strokePath(arrow, juce::PathStrokeType(1.4f), place);
+        } else {
+            arrow.addTriangle(0, -5, 5.5f, 4.5f, -5.5f, 4.5f);
+            g.fillPath(arrow, place);
+        }
     }
     for (const auto& l : kLabels) {
         const juce::String words = juce::CharPointer_UTF8(l.text);

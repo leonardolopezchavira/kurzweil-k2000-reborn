@@ -21,7 +21,7 @@ public:
     static const std::vector<PanelItem>& items();
     static juce::Rectangle<float> display() { return {122, 62, 540, 144}; }
     static juce::Rectangle<float> keys() { return {346, 330, 830, 190}; }
-    static juce::Rectangle<float> wheel() { return {855, 62, 100, 100}; }
+    static juce::Rectangle<float> wheel() { return {880, 62, 100, 100}; }
     std::function<void(const k2::app::PanelEvent&)> post;  // to the engine; the checks listen here
     SettingsPage& settingsPage() { return settings_; }
     void timerCallback() override;
