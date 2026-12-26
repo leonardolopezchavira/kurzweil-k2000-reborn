@@ -15,6 +15,7 @@ public:
     void open();
     void paint(juce::Graphics&) override;
     void resized() override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override {}  // else the panel below gets it
 
 private:
     void showChoices();

@@ -1,6 +1,7 @@
 // The plugin without a window. Settings and memory files go to a folder of their own, never to the user's.
 #include <atomic>
 #include <functional>
+#include <random>
 #include <thread>
 #ifdef _WIN32
 #include <share.h>
@@ -470,6 +471,38 @@ TEST(app_memory_file) {
     CHECK(f.dir.getChildFile("memory-3.87C.nv.old").loadFileAsString() == "short" && file.getSize() == 0x102000);
 }
 
+TEST(app_memory_file_bad_with_samples) {  // the samples that belong to it are kept with it
+    if (noRoms()) return;
+    Folder f;
+    f.dir.getChildFile("memory-3.87C.nv").replaceWithText("short");
+    f.dir.getChildFile("samples-3.87C.nv").replaceWithText("the user's own samples");
+    {
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        CHECK(started(p) && p.message().contains(".old"));
+    }
+    CHECK(f.dir.getChildFile("samples-3.87C.nv.old").loadFileAsString() == "the user's own samples");
+}
+
+TEST(app_erase_without_factory_file) {  // it is made again first; meanwhile the old memory must not be saved once more
+    if (noRoms()) return;
+    Folder f;
+    {
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+    }
+    f.dir.getChildFile("factory-3.87C.nv").deleteFile();
+    K2Processor p(true);
+    p.prepareToPlay(48000, 480);
+    CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+    p.eraseMemory();
+    CHECK(p.message().contains("First start"));
+    for (int i = 0; i < 30; ++i) p.timerCallback();  // a minute
+    CHECK(waitUntil([&] { return p.message().isEmpty(); }, 300000));
+    CHECK_EQ(std::atoi(chosen(p).c_str()), 1);
+}
+
 TEST(app_folder_chosen_in_another_instance) {
     if (noRoms()) return;
     Folder f(false);
@@ -886,6 +919,50 @@ TEST(app_panel_keys) {
     m.drag(key.translated(0, 80));
     m.up();
     CHECK(get(p, "pressure") == .25f);
+}
+
+TEST(app_panel_off_the_keys) {  // a pressed key, and the mouse goes past the end of the keyboard: the pressure must not stay
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    Mouse m(panel);
+    const auto key = juce::Point<float>(Panel::keys().getX() + 2, Panel::keys().getBottom() - 60);
+    for (int further : {0, 1}) {
+        m.down(key);
+        m.drag(key.translated(0, 48));
+        CHECK(get(p, "pressure") > .4f);
+        m.drag(key.translated(-40, 48));
+        if (further) m.drag(key.translated(-40, -100));
+        m.up();
+        CHECK(get(p, "pressure") == 0);
+        const auto sent = m.take();
+        CHECK(sent.size() == 2 && sent[0][2] > 0 && sent[1] == (std::array<int, 3>{2, 36, 0}));
+    }
+}
+
+TEST(app_settings_keep_the_wheel) {  // turned over the settings page, the mouse wheel must not work the panel below
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    Mouse m(panel);
+    panel.settingsPage().open();
+    panel.settingsPage().mouseWheelMove(m.event(Panel::display().getCentre(), false).getEventRelativeTo(&panel.settingsPage()), {0, .47f, false, false, false});
+    CHECK(m.take().empty());
+}
+
+TEST(app_settings_from_two_threads) {  // the DAW prepares the plugin while its window is open
+    Folder f(false);
+    f.dir.getChildFile("settings.xml").replaceWithText("<PROPERTIES><VALUE name=\"darkDisplay\" val=\"1\"/><VALUE name=\"romFolder\" val=\"\"/></PROPERTIES>");
+    K2Processor p(false);
+    std::atomic<bool> done{false};
+    std::thread daw([&] {
+        for (int i = 0; i < 1500; ++i) p.prepareToPlay(48000, 480);
+        done = true;
+    });
+    int wrong = 0;
+    while (!done) wrong += p.settings().getValue("darkDisplay") != "1";
+    daw.join();
+    CHECK_EQ(wrong, 0);
 }
 
 TEST(app_panel_screen) {
@@ -1401,6 +1478,74 @@ TEST(app_two_disks_at_once) {  // from two threads: the machine gets the one tha
     CHECK(d.insert(k2::Drive::Scsi0, two, err));
     first.join();
     CHECK_EQ(sectors, d.medium(k2::Drive::Scsi0).sectors);
+}
+
+TEST(app_anything_goes) {  // sound on one thread; mouse, disks, projects, sample rates and both versions on another, as they come
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto a = write(f, "newfile.krz", sampleFile());
+    for (unsigned seed = 1; seed <= 3; ++seed) {
+        std::mt19937 random(seed);
+        const auto dice = [&](int n) { return int(random() % unsigned(n)); };
+        K2Processor p(seed == 2);
+        p.prepareToPlay(48000, 480);
+        std::atomic<bool> done{false};
+        std::atomic<int> bad{0};
+        std::thread audio([&, seed] {
+            std::mt19937 r(seed + 100);
+            juce::MidiBuffer midi;
+            while (!done) {
+                const int size = 1 + int(r() % 1024);
+                juce::AudioBuffer<float> block(p.getTotalNumOutputChannels(), size);
+                midi.clear();
+                for (int i = int(r() % 4); i > 0; --i) {
+                    const uint8_t m[3] = {uint8_t(0x80 | r() % 0x70), uint8_t(r() % 128), uint8_t(r() % 128)};
+                    midi.addEvent(m, (m[0] & 0xE0) == 0xC0 ? 2 : 3, int(r() % unsigned(size)));
+                }
+                {
+                    const juce::ScopedLock lock(p.getCallbackLock());
+                    p.processBlock(block, midi);
+                }
+                for (int c = 0; c < block.getNumChannels(); ++c)
+                    for (int i = 0; i < size; ++i) bad += !(std::abs(block.getSample(c, i)) < 100);
+                juce::Thread::sleep(1);
+            }
+        });
+        {
+            Panel panel(p);
+            const auto post = panel.post;
+            Mouse m(panel);
+            panel.post = post;
+            juce::MemoryBlock state = stateOf(p);
+            for (int i = 0; i < 400; ++i) {
+                const juce::Point<float> at(float(dice(1200)), float(dice(560)));
+                const bool menu = at.y > 520 || middle("settings").getDistanceFrom(at) < 60;  // these open a window
+                switch (dice(16)) {
+                    case 0: p.drives().insertFiles({a}, err); break;
+                    case 1: p.drives().eject(k2::Drive(dice(3)), err); break;
+                    case 2: p.drives().createEmpty(k2::Drive(dice(3)), f.dir.getChildFile(juce::String(seed * 1000 + unsigned(i)) + ".img"), err); break;
+                    case 3: if (!dice(4)) p.setOs(kOsVersions[dice(2)]); break;
+                    case 4: if (!dice(4)) p.restartMachine(); break;
+                    case 5: state = stateOf(p); break;
+                    case 6: if (!dice(4)) load(p, state); break;
+                    case 7: p.prepareToPlay(std::array<double, 4>{44100, 48000, 96000, 22050}[size_t(dice(4))], 1024); break;
+                    case 8: p.timerCallback(); break;
+                    default:
+                        if (!menu) m.down(at, !dice(5));
+                        for (int k = dice(4); k > 0; --k) m.drag(at + juce::Point<float>(float(dice(400) - 200), float(dice(400) - 200)));
+                        if (dice(3)) m.up();
+                }
+                panel.timerCallback();
+                juce::Thread::sleep(5);
+            }
+        }
+        done = true;
+        audio.join();
+        CHECK_EQ(bad.load(), 0);
+        CHECK(started(p) && get(p, "pitchWheel") == .5f);
+        std::printf("  %u: OS v%s, \"%s\"\n", seed, p.os().toRawUTF8(), p.message().toRawUTF8());
+    }
 }
 
 TEST(app_image_cut_short) {  // while it is in the drive: what is left can be read

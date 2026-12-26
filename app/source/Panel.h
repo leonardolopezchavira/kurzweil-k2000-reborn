@@ -40,7 +40,7 @@ private:
     juce::Rectangle<float> handle(const PanelItem&) const;  // where the slider or wheel is now
     juce::RangedAudioParameter* parameter(const juce::String& id) const { return processor_.params().getParameter(id); }
     void redraw(juce::Rectangle<float>);
-    void playKey(juce::Point<float>);  // the key under the mouse, or none
+    void playKey(juce::Point<float>);  // the key under the mouse, if there is one
     void release();
     void diskMenu(const PanelItem&, k2::Drive);
     void choose(const juce::String& title, const juce::String& pattern, int flags, std::function<bool(const juce::Array<juce::File>&, juce::String&)>);

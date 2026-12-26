@@ -169,7 +169,7 @@ bool K2Processor::setRomFolder(const juce::File& folder, juce::String& err) {
         return false;
     }
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    settings_.reload();  // another instance may have changed something else
+    reloadSettings();  // another instance may have changed something else
     settings_.setValue("romFolder", folder.getFullPathName());
     look(found);
     if (!engine_) {
@@ -193,7 +193,7 @@ void K2Processor::look(const Found& found) {
 }
 
 bool K2Processor::haveRoms(const juce::String& os) {
-    settings_.reload();  // another instance may have chosen the folder
+    reloadSettings();  // another instance may have chosen the folder
     const auto found = findRoms(romFolder());
     look(found);
     if (there_.contains(os)) {
@@ -216,7 +216,7 @@ void K2Processor::timerCallback() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     if (++ticks_ % 30 == 0) saveMemory();
     if (engine_ || message_.isEmpty()) return;
-    settings_.reload();  // another instance may have chosen the folder
+    reloadSettings();  // another instance may have chosen the folder
     if (romFolder().getFullPathName() != triedFolder_) start({});
 }
 
@@ -250,7 +250,7 @@ K2Processor::Memory K2Processor::current(bool withSamples) {
 
 bool K2Processor::saveMemory() {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
-    if (!first_ || unread_ || !engine_) return true;
+    if (!first_ || unread_ || !engine_ || working_) return true;  // working: the memory of this engine is on its way out
     const bool fresh = engine_->machine().sampleWrites() != packedAt_;
     const Memory m = current(fresh);
     const auto ramFile = file("memory", os_), samplesFile = file("samples", os_);
@@ -288,7 +288,7 @@ void K2Processor::setOs(const juce::String& os) {
     if (!engine_ || working_ || os == os_ || !haveRoms(os)) return;
     if (standalone_) {
         if (!saveMemory()) return;  // the message says why
-        settings_.reload();
+        reloadSettings();
         settings_.setValue("os", os);
         note_ = {};
         unread_ = false;
@@ -344,8 +344,9 @@ K2Processor::Memory K2Processor::fromFile(const juce::String& os) {
         return {};
     }
     if (f.existsAsFile() && !goodRam(m.ram)) {
-        const auto old = f.getSiblingFile(f.getFileName() + ".old").getNonexistentSibling();
-        unread_ = first_ && !f.moveFileTo(old);
+        const auto aside = [](const juce::File& x) { return x.getSiblingFile(x.getFileName() + ".old").getNonexistentSibling(); };
+        const auto old = aside(f);
+        unread_ = first_ && ((s.existsAsFile() && !s.moveFileTo(aside(s))) || !f.moveFileTo(old));  // the samples belong to it
         if (unread_) note_ = f.getFullPathName() + " could not be read. Changes are not saved until you start the app again or erase the memory.";
         else note_ = "The memory file was not usable. It is kept as " + (first_ ? old : f).getFileName();
         return {};
@@ -362,7 +363,7 @@ K2Processor::Bytes K2Processor::factoryRam(const juce::String& os) {
 
 void K2Processor::start(Memory memory) {
     if (working_) return;  // the worker starts it
-    settings_.reload();  // another instance may have chosen the folder
+    reloadSettings();  // another instance may have chosen the folder
     const auto folder = romFolder();
     const auto found = findRoms(folder);
     look(found);

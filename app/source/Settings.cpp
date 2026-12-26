@@ -34,7 +34,7 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
         looks_[i].setButtonText(i ? "Dark" : "Light");
         looks_[i].onClick = [this, i] {
             auto& s = processor_.settings();
-            s.reload();
+            processor_.reloadSettings();
             s.setValue("darkDisplay", i > 0);
             showChoices();
         };

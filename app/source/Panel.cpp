@@ -127,7 +127,7 @@ Panel::~Panel() {
     release();
     auto& s = processor_.settings();
     if (s.getIntValue("panelWidth", int(kWidth)) != getWidth()) {
-        s.reload();
+        processor_.reloadSettings();
         s.setValue("panelWidth", getWidth());
     }
 }
@@ -317,13 +317,11 @@ void Panel::resized() {
 
 void Panel::playKey(juce::Point<float> p) {
     const int key = keyAt(p);
-    if (key == key_) return;
+    if (key < 0 || key == key_) return;  // past the end of the keyboard the last one stays held
     if (key_ >= 0) post({k2::app::PanelEvent::Key, uint8_t(key_), 0});
     key_ = key;
-    if (key >= 0) {
-        const auto r = keyArea(key);
-        post({k2::app::PanelEvent::Key, uint8_t(key), int16_t(juce::jlimit(1, 127, 1 + int(127 * (p.y - r.getY()) / r.getHeight())))});
-    }
+    const auto r = keyArea(key);
+    post({k2::app::PanelEvent::Key, uint8_t(key), int16_t(juce::jlimit(1, 127, 1 + int(127 * (p.y - r.getY()) / r.getHeight())))});
     redraw(keys());
 }
 
@@ -430,7 +428,7 @@ void Panel::choose(const juce::String& title, const juce::String& pattern, int m
         const auto files = c.getResults();
         if (files.isEmpty()) return;
         auto& settings = processor_.settings();
-        settings.reload();
+        processor_.reloadSettings();
         settings.setValue("diskFolder", files[0].getParentDirectory().getFullPathName());
         juce::String err;
         use(files, err);

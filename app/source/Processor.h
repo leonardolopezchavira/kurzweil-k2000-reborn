@@ -43,6 +43,10 @@ public:
     Drives& drives() { return drives_; }
     juce::AudioProcessorValueTreeState& params() { return params_; }
     juce::PropertiesFile& settings() { return settings_; }
+    void reloadSettings() {  // another instance may have changed them. JUCE itself doesn't lock them for this
+        const juce::ScopedLock lock(settings_.getLock());
+        settings_.reload();
+    }
     bool isStandalone() const { return standalone_; }
     void timerCallback() override;  // every 2 s
 
