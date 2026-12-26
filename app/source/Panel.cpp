@@ -286,12 +286,16 @@ void Panel::paint(juce::Graphics& g) {
         g.drawSingleLineText(words, juce::roundToInt(l.x), juce::roundToInt(l.y), juce::Justification::horizontallyCentred);
     }
 
-    g.setColour(Colour(0xff3a3e45));
-    g.fillEllipse(wheel());
-    g.setColour(edge);
-    g.drawEllipse(wheel(), 2);
-    g.setColour(Colour(0xff23262b));
-    g.fillEllipse(Rectangle<float>(26, 26).withCentre(wheel().getCentre().getPointOnCircumference(30, dial_)));
+    const auto disc = [&](Rectangle<float> r, juce::uint32 top, juce::uint32 bottom) {
+        g.setGradientFill(juce::ColourGradient::vertical(Colour(top), r.getY(), Colour(bottom), r.getBottom()));
+        g.fillEllipse(r);
+    };
+    disc(wheel(), 0xff060708, 0xff0e1013);                // its side
+    disc(wheel().reduced(3), 0xffd2d5d8, 0xffa4a8ad);     // the silver ring
+    disc(wheel().reduced(6.5f), 0xff1d2024, 0xff131518);  // the face
+    const auto dimple = Rectangle<float>(33, 33).withCentre(wheel().getCentre().getPointOnCircumference(28, dial_));
+    disc(dimple, 0xffd2d5d8, 0xffc4c8cc);
+    disc(dimple.reduced(1.2f), 0xff8d9296, 0xffd4d8dc);  // hollow, with the light from above
 
     for (bool black : {false, true})
         for (int k = 36; k <= 96; ++k) {

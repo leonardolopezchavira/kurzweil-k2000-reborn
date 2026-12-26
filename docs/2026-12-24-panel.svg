@@ -62,7 +62,7 @@
 <text x="821" y="111.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9654;</text>
 <rect id="down" x="773" y="126" width="38" height="18" rx="3" fill="#2d3138" stroke="#0b0c0e"/>
 <text x="792" y="139.0" font-size="12" fill="#fff" text-anchor="middle" font-family="Arial" font-weight="bold">&#9660;</text>
-<circle id="wheel" cx="930" cy="112" r="50" fill="#3a3e45" stroke="#0b0c0e" stroke-width="2"/><circle cx="930" cy="82" r="13" fill="#23262b"/>
+<circle id="wheel" cx="930" cy="112" r="50" fill="#0a0b0d"/><circle cx="930" cy="112" r="45.25" fill="#181a1e" stroke="#bbbec2" stroke-width="3.5"/><circle cx="948.9" cy="132.6" r="16" fill="#b1b5b9" stroke="#cbcfd2" stroke-width="1.2"/>
 <rect id="minus" x="883" y="180" width="38" height="18" rx="3" fill="#2d3138" stroke="#0b0c0e"/>
 <text x="902" y="193.0" font-size="13" fill="#f2eddc" text-anchor="middle" font-family="Nimbus Sans Narrow, Liberation Sans Narrow, Arial Narrow" font-style="italic" font-weight="bold">&#8722;</text>
 <rect id="plus" x="939" y="180" width="38" height="18" rx="3" fill="#2d3138" stroke="#0b0c0e"/>

@@ -734,6 +734,23 @@ TEST(app_panel_arrows) {  // hollow for Chan/Bank, filled for the cursor, as on 
     for (const char* id : {"up", "down", "left", "right"}) CHECK(inside(id) > .8f);
 }
 
+TEST(app_panel_wheel) {  // black, a silver ring, and a silver dimple that goes round with it
+    Folder f(false);
+    K2Processor p(false);
+    Panel panel(p);
+    Mouse m(panel);
+    const auto centre = Panel::wheel().getCentre();
+    const auto at = [&](float radius, float angle) { return painted(panel).getPixelAt(int(centre.x + radius * std::sin(angle)), int(centre.y - radius * std::cos(angle))).getBrightness(); };
+    const float start = 2.4f, on = start + juce::MathConstants<float>::pi;
+    for (float turn : {0.f, juce::MathConstants<float>::pi}) {
+        CHECK(at(0, 0) < .2f && at(45, turn) > .5f && at(45, turn + 1.5f) > .5f);
+        CHECK(at(28, start + turn) > .5f && at(28, on + turn) < .2f);
+        m.down(centre.getPointOnCircumference(30, 1));
+        for (int i = 1; i <= 4; ++i) m.drag(centre.getPointOnCircumference(30, 1 + float(i) * juce::MathConstants<float>::pi / 4));
+        m.up();
+    }
+}
+
 // The panel's own fonts, not whatever the system puts in their place, and every sign on the panel is in them.
 TEST(app_lettering) {
     const juce::SharedResourcePointer<Lettering> letters;

@@ -66,5 +66,5 @@ private:
     juce::RangedAudioParameter* held_ = nullptr;
     float from_ = 0, fromY_ = 0;  // of a key too: what the pressure was, and where it was struck
     bool turning_ = false;
-    float angle_ = 0, turned_ = 0, dial_ = 0;  // the wheel: of the mouse, not yet sent, as drawn
+    float angle_ = 0, turned_ = 0, dial_ = 2.4f;  // the wheel: of the mouse, not yet sent, as drawn
 };
