@@ -1109,6 +1109,32 @@ TEST(app_os_choice) {
     CHECK(q.os() == "3.87C" && std::atoi(chosen(q).c_str()) == 84);
 }
 
+// One version is enough. The K2000s of v1.0C had no setup ROMs, so it must not ask for them; v3.87C has its programs there.
+TEST(app_one_version) {
+    if (noRoms()) return;
+    Folder f;
+    juce::String err;
+    const auto older = romsOf(f, "1.0C"), newer = romsOf(f, "3.87C");
+    {
+        useRoms(f, newer);
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C" && p.addForOther() == "To use OS v1.0C as well, add eng_hi, eng_lo.");
+        CHECK(p.setRomFolder(juce::File(K2_ROM_DIR), err) && p.addForOther().isEmpty());
+    }
+    for (const auto& dir : {older, newer}) dir.getChildFile("su_lo.bin").deleteFile();
+    f.dir.getChildFile("factory-1.0C.nv").deleteFile();
+    f.dir.getChildFile("settings.xml").deleteFile();
+    K2Processor p(false);
+    p.prepareToPlay(48000, 480);
+    CHECK(!p.setRomFolder(newer, err) && err.contains("su_lo (for OS v3.87C) or eng_hi, eng_lo (for OS v1.0C)"));
+    CHECK(p.setRomFolder(older, err));  // one of the two is as good as none
+    CHECK(waitUntil([&] { return started(p); }, 300000) && p.os() == "1.0C" && p.message().isEmpty());
+    CHECK(p.addForOther() == "To use OS v3.87C as well, add eng387_hi, eng387_lo, su_lo.");
+    play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+    CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+}
+
 // While the memory for one version is made, the other one is asked for, and that needs its own.
 TEST(app_first_start_changes_os) {
     if (noRoms()) return;

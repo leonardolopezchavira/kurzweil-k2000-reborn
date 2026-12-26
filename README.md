@@ -43,8 +43,9 @@ OS v1.0C can hang when a disk is taken out while it loads, or can't be read: Set
 
 ## The OS versions
 
-v3.87C runs when its two ROM files (`eng387_hi`, `eng387_lo`) are in the ROM folder, else v1.0C. Settings switches between
-them; each has its own memory. A project opens with the version it was saved with.
+The ROM files of one version are enough. v1.0C needs its two engine ROMs (`eng_hi`, `eng_lo`); v3.87C needs its own
+(`eng387_hi`, `eng387_lo`) and the setup ROMs (`su_hi`, `su_lo`). Both need the font, the effects ROM and the sample ROMs.
+With both versions in the folder v3.87C runs first, and Settings switches between them; each has its own memory. A project opens with the version it was saved with.
 
 ## Installing
 

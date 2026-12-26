@@ -38,10 +38,9 @@ std::map<juce::String, Bytes> findRoms(const juce::File& folder) {
 }
 
 juce::StringArray missingFor(const std::map<juce::String, Bytes>& found, const juce::String& os) {
-    k2::Roms roms;
     juce::StringArray missing;
     for (const char* name : k2::app::kRomNames)
-        if (k2::app::romSlot(roms, name, os.toStdString()) && !found.count(name)) missing.add(name);
+        if (k2::app::romNeeded(name, os.toStdString()) && !found.count(name)) missing.add(name);
     return missing;
 }
 
@@ -184,8 +183,13 @@ bool K2Processor::setRomFolder(const juce::File& folder, juce::String& err) {
 
 void K2Processor::look(const Found& found) {
     there_ = {};
-    for (const char* os : kOsVersions)
-        if (missingFor(found, os).isEmpty()) there_.add(os);
+    addForOther_ = {};
+    for (const char* os : kOsVersions) {
+        const auto missing = missingFor(found, os);
+        if (missing.isEmpty()) there_.add(os);
+        else addForOther_ = juce::String("To use OS v") + os + " as well, add " + missing.joinIntoString(", ") + ".";
+    }
+    if (there_.isEmpty()) addForOther_ = {};
 }
 
 bool K2Processor::haveRoms(const juce::String& os) {
@@ -272,6 +276,11 @@ juce::String K2Processor::os() {
 bool K2Processor::hasOs(const juce::String& os) {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     return there_.contains(os);
+}
+
+juce::String K2Processor::addForOther() {
+    const std::lock_guard<std::recursive_mutex> lock(stateLock_);
+    return addForOther_;
 }
 
 void K2Processor::setOs(const juce::String& os) {
@@ -368,6 +377,7 @@ void K2Processor::start(Memory memory) {
     k2::Roms roms;
     for (const auto& [name, data] : found)
         if (auto* slot = k2::app::romSlot(roms, name.toStdString(), os.toStdString())) *slot = data;
+    k2::app::emptySockets(roms);
     bool ofProject = false, ofFile = false;
     if (memory.ram.empty()) {
         memory = fromProject(os);

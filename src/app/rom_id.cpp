@@ -50,4 +50,14 @@ std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::st
     return nullptr;
 }
 
+bool romNeeded(const std::string& name, const std::string& os) {
+    Roms roms;
+    return romSlot(roms, name, os) && !(os == "1.0C" && (name == "su_hi" || name == "su_lo"));
+}
+
+void emptySockets(Roms& roms) {
+    if (roms.setupHi.empty() || roms.setupLo.empty())
+        for (auto* r : {&roms.setupHi, &roms.setupLo}) r->assign(0x20000, 0xFF);
+}
+
 }  // namespace k2::app

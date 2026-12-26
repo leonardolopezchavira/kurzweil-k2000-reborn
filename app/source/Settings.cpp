@@ -107,8 +107,9 @@ void SettingsPage::paint(juce::Graphics& g) {
     };
     const auto folder = processor_.romFolder();
     line("Settings", 80, 50, 24, 0xffffffff);
-    line(folder == juce::File() ? "None chosen yet. All 14 files of one OS version are needed; their names don't matter." : folder.getFullPathName(), 80, 142, 13, 0xffd9dce1);
-    line(error_, 80, 170, 13, 0xffffc060);
+    line(folder == juce::File() ? "None chosen yet. The files of one OS version are enough, v3.87C or v1.0C; their names don't matter." : folder.getFullPathName(), 80, 142, 13, 0xffd9dce1);
+    if (error_.isNotEmpty()) line(error_, 80, 170, 13, 0xffffc060);
+    else line(processor_.addForOther(), 80, 170, 13, 0xffd9dce1);
     line("Each version has its own memory.", 320, 219, 13, 0xffd9dce1);
     line("Power off and on. The memory stays.", 320, 264, 13, 0xffd9dce1);
     line("Back to the factory's memory.", 320, 309, 13, 0xffd9dce1);

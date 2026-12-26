@@ -7,8 +7,8 @@
 K2000 Reborn runs the original software of the Kurzweil K2000. None of it is included: you need dumps of your K2000's
 ROMs, in one folder (or one level below it). Their names don't matter; they are known by their content. In all:
 
-- the engine ROMs, two files of 512 KB for each OS version: v3.87C, v1.0C, or both;
-- the setup ROMs, two files of 128 KB;
+- the engine ROMs, two files of 512 KB, of v3.87C or of v1.0C. One version is enough; with both you can switch;
+- for v3.87C, the setup ROMs, two files of 128 KB. v1.0C does without them;
 - the display's font, 1 KB, and the effects unit's ROM, 64 KB;
 - the eight sample ROMs, 1 MB each.
 
@@ -43,7 +43,8 @@ The volume starts at 80 %. The outputs A to D always carry the K2000's own level
 
 ## 4. OS versions
 
-v3.87C is used when its ROMs are there, else v1.0C. Settings switches between them. Each has its own memory with its own
+One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. With both there it starts with v3.87C, and
+Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own
 programs, and both are kept. A DAW project opens with the version it was saved with.
 
 ## 5. Disks and files
