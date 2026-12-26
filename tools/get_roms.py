@@ -1,5 +1,5 @@
-"""Collect the 16 ROM files the emulator knows (OS v1.0C and v3.87C): python get_roms.py <research roms folder> [out folder]"""
-import hashlib, pathlib, sys, zipfile
+"""Collect the required K2000 ROMs and optional RM-1/RM-2 expansions: python get_roms.py <research roms folder> [out folder]"""
+import hashlib, pathlib, sys, zipfile, zlib
 
 src = pathlib.Path(sys.argv[1])
 out = pathlib.Path(sys.argv[2]) if len(sys.argv) > 2 else pathlib.Path(__file__).parent.parent / "roms"
@@ -58,6 +58,37 @@ if len(font) != 1024:
 
 files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "eng387_hi": eng387_hi, "eng387_lo": eng387_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font, "fx": fx}
 files.update({f"pcm{c}": sample_rom(c) for c in ("1h", "1l", "2h", "2l", "3h", "3l", "4h", "4l")})
+
+# Optional 2003 RM-1/RM-2 expansion chips. They are 16-bit word-mode ROMs;
+# keep each chip's byte order intact. A partially present module is an error.
+expansions = {
+    "rm1": [
+        ("k2xxrom1-1__830114-01n__2003kurzweil__0402.u1", 0x39B55C26),
+        ("k2xxrom1-2__830115-01n__2003kurzweil__0402.u2", 0xFBA51423),
+        ("k2xxrom1-3__830116-01n__2003kurzweil__0402.u3", 0x4EFEDF7F),
+        ("k2xxrom1-4__830117-01n__2003kurzweil__0402.u4", 0x4B83D510),
+    ],
+    "rm2": [
+        ("k2xxrom2-1__830146-01n__2003kurzweil__0402.u1", 0x03628775),
+        ("k2xxrom2-2__830147-01n__2003kurzweil__0402.u2", 0x7B81C227),
+        ("k2xxrom2-3__830148-01n__2003kurzweil__0403.u3", 0x62AF1BA7),
+        ("k2xxrom2-4__830134-01n__2003kurzweil__0402.u4", 0x11F3DFB6),
+    ],
+}
+for module, chips in expansions.items():
+    matches = [list(src.rglob(filename)) for filename, _ in chips]
+    present = [bool(found) for found in matches]
+    if not any(present):
+        continue
+    if not all(present) or any(len(found) != 1 for found in matches):
+        sys.exit(f"{module.upper()} must have exactly one copy of each of its four ROM chips")
+    for index, ((filename, expected_crc), found) in enumerate(zip(chips, matches), 1):
+        data = found[0].read_bytes()
+        crc = zlib.crc32(data) & 0xFFFFFFFF
+        if len(data) != 0x200000 or crc != expected_crc:
+            sys.exit(f"{found[0]}: wrong size or CRC32 (got {len(data)} bytes, {crc:08x})")
+        files[f"{module}_{index}"] = data
+
 out.mkdir(parents=True, exist_ok=True)
 for name, data in files.items():
     (out / f"{name}.bin").write_bytes(data)

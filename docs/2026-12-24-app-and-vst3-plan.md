@@ -17,7 +17,7 @@
 - No JUCE, OS calls or file access under `src/`.
 - The sound is identical at any block size, and on MSVC and GCC at 48 kHz.
 - No ROMs, manuals, recordings or ROM-derived listings in git. Hashes are allowed. Nothing in the app shows Kurzweil's logo; artwork is our own.
-- The TS Reborn folder (`C:\Users\abart\Desktop\Ensoniq TS`) is read only. MAME code is never copied.
+- The TS Reborn folder is read only. MAME code is never copied.
 - No warnings in our code with `/W4` and `-Wall -Wextra`.
 - **Fixed for good once a project is saved:** product name `K2000 Reborn`, company `Anthony C. Bartman`, manufacturer code `K2re`, plugin code `K2rb`, bundle ID `com.k2000reborn.k2000reborn`, parameter IDs `volume pitchWheel modWheel dataSlider pressure controlPedal footSwitch1 footSwitch2`.
 - Target: at most 25 % of one core of the Ryzen 5 5600X with 24 voices and effects, at 44.1 and 48 kHz.

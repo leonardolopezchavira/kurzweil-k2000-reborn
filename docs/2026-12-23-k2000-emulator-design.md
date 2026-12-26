@@ -2,7 +2,7 @@
 
 Date: 2026-12-23
 Status: approved by the user, 2026-12-23, with one change: it must also build on Linux, which can come later. Checked by a second reader; its five points are worked in.
-Model: the user's TS Reborn (`C:\Users\abart\Desktop\Ensoniq TS`), itself modelled on KS-32 Reborn.
+Model: the user's TS Reborn project, itself modelled on KS-32 Reborn.
 
 Decided by the user: standalone app **and** VST3; run the **original OS**, starting with a boot test.
 Everything marked *my call* is the designer's and open to correction.
@@ -58,7 +58,7 @@ B is the fallback if stage 1 fails. The chip work serves both.
 
 ## 6. Shape of the system
 
-New git repository in `C:\Users\abart\Desktop\kurzweil\reborn` (*my call*), so the research files, ROMs
+New git repository `kurzweil-k2000-reborn` (*my call*), so the research files, ROMs
 and recordings stay outside it. C++17, CMake, AGPLv3, JUCE 8 only under `app/`.
 
 | Folder | What | Origin |

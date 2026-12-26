@@ -15,6 +15,9 @@ editing are those of the real machine.
 - The whole front panel: display (light or dark), buttons, Alpha Wheel, five octaves of keys, wheels, pressure, pedals.
 - MIDI in and out, and the DAW's clock.
 - Five stereo outputs: the mix, and the output pairs A to D.
+- Base PCM sample ROM plus optional RM-1 Orchestral and RM-2 Contemporary expansion ROMs.
+- Recognizes Setup ROM v1.2TS, v1.0 and K2VX v5.00; K2VX v5.00 adds the 600–799 VX programs, Contemporary 800–899 and
+  Orchestral 900–999 (see the [guide](docs/guide.md#1-rom-files)).
 - 64 MB of sample RAM, saved with the DAW's project.
 - A floppy and two SCSI drives, for floppy, hard disk and CD images.
 - Loads loose `.KRZ`, `.K25`, `.K26`, `.MID`, `.WAV` and `.AIF` files: drop them on the window.

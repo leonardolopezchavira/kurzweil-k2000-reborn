@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Optional RM-1 Orchestral and RM-2 Contemporary sample ROMs: the four 2 MB chips of each module are recognized by
+  content and played at the bank positions the OS uses (see the guide). The Setup ROM versions with the Orchestral and
+  Contemporary programs (v1.0 and K2VX v5.00) are recognized too. Without the expansion chips, base programs still work
+  normally; expanded layers are silent.
+
 ## 1.0.0
 
 The first release: a standalone app and a VST3 for Windows and Linux.
