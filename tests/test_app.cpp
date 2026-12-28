@@ -449,6 +449,13 @@ TEST(rom_id_387) {
         const char* what = k2::app::romName(*k2::app::romSlot(roms, name, "3.87C"));
         CHECK(what && std::string(what) == name);
     }
+    k2::Roms six = loadRoms(K2_ROM_DIR, "3.87C-6.0");
+    for (const char* name : {"su6_hi", "su6_lo"}) {
+        const char* what = k2::app::romName(*k2::app::romSlot(six, name, "3.87C-6.0"));
+        CHECK(six.setupHi.empty() || (what && std::string(what) == name));
+        CHECK(k2::app::romNeeded(name, "3.87C-6.0") && !k2::app::romNeeded(name, "3.87C") && !k2::app::romNeeded(name, "1.0C"));
+    }
+    CHECK(!k2::app::romNeeded("su_hi", "3.87C-6.0") && k2::app::romNeeded("eng387_hi", "3.87C-6.0"));
     CHECK(!k2::app::romSlot(roms, "eng_hi", "3.87C") && !k2::app::romSlot(roms, "eng387_hi"));
 }
 

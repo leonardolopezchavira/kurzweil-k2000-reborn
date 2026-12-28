@@ -16,6 +16,8 @@ const char* romName(const std::vector<uint8_t>& file) {
         {"eng387_lo", 0x80000, 0xD637CD2A662A62D3u},
         {"su_hi", 0x20000, 0x36B8C74E720C1D6Eu},
         {"su_lo", 0x20000, 0x86087D19DC1C99B5u},
+        {"su6_hi", 0x40000, 0x53D1159EE3F2C3F4u},
+        {"su6_lo", 0x40000, 0xBF5907DBB11376A8u},
         {"lcd_font", 0x400, 0xD6892BF6D227E4D1u},
         {"pcm1h", 0x100000, 0x7EA011B6A3952A8Fu},
         {"pcm1l", 0x100000, 0xC78E8224560284DFu},
@@ -48,11 +50,11 @@ bool halveDump(std::vector<uint8_t>& dump) {
 }
 
 std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {
-    const std::string eng = os == "3.87C" ? "eng387" : "eng";
+    const std::string eng = os == "1.0C" ? "eng" : "eng387", setup = os == "3.87C-6.0" ? "su6" : "su";
     if (name == eng + "_hi") return &roms.engHi;
     if (name == eng + "_lo") return &roms.engLo;
-    if (name == "su_hi") return &roms.setupHi;
-    if (name == "su_lo") return &roms.setupLo;
+    if (name == setup + "_hi") return &roms.setupHi;
+    if (name == setup + "_lo") return &roms.setupLo;
     if (name == "lcd_font") return &roms.font;
     if (name == "fx") return &roms.fx;
     for (size_t i = 0; i < 8; ++i)

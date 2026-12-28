@@ -16,11 +16,11 @@ inline std::vector<uint8_t> readFile(const std::string& path) {
     return {std::istreambuf_iterator<char>(f), {}};
 }
 
-// os: "1.0C" or "3.87C"
+// os: "1.0C", "3.87C" or "3.87C-6.0"
 inline k2::Roms loadRoms(const std::string& dir, const std::string& os = "1.0C") {
-    const std::string eng = dir + (os == "3.87C" ? "/eng387" : "/eng");
-    k2::Roms r{readFile(eng + "_hi.bin"), readFile(eng + "_lo.bin"), readFile(dir + "/su_hi.bin"),
-               readFile(dir + "/su_lo.bin"), readFile(dir + "/lcd_font.bin"), {}, readFile(dir + "/fx.bin")};
+    const std::string eng = dir + (os == "1.0C" ? "/eng" : "/eng387"), setup = dir + (os == "3.87C-6.0" ? "/su6" : "/su");
+    k2::Roms r{readFile(eng + "_hi.bin"), readFile(eng + "_lo.bin"), readFile(setup + "_hi.bin"),
+               readFile(setup + "_lo.bin"), readFile(dir + "/lcd_font.bin"), {}, readFile(dir + "/fx.bin")};
     for (size_t i = 0; i < 8; ++i) r.pcm[i] = readFile(dir + "/pcm" + char('1' + i / 2) + (i & 1 ? "l" : "h") + ".bin");
     return r;
 }
