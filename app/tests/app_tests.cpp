@@ -417,6 +417,94 @@ TEST(app_midi_out) {
     CHECK(out.size() == 1 && out[0].isControllerOfType(1) && out[0].getControllerValue() == 127);
 }
 
+// What the editor asks the K2000 is answered at the app's own port alone; all else goes to the MIDI output as well.
+TEST(app_editor_port) {
+    if (noRoms()) return;
+    Folder f;
+    K2Processor p(true);
+    p.prepareToPlay(48000, 480);
+    const auto isSysex = [](const juce::MidiMessage& m) { return m.isSysEx(); };
+    std::vector<juce::MidiMessage> editor, other;
+    juce::AudioBuffer<float> audio(p.getTotalNumOutputChannels(), 480);
+    const auto run = [&](int blocks, const juce::MidiMessage* in) {
+        editor.clear();
+        other.clear();
+        for (int i = 0; i < blocks; ++i) {
+            juce::MidiBuffer midi;
+            if (in && !i) midi.addEvent(*in, 0);
+            p.processBlock(audio, midi);
+            for (const auto m : midi) other.push_back(m.getMessage());
+            for (const auto m : p.toEditor()) editor.push_back(m.getMessage());
+        }
+    };
+    const uint8_t dir[] = {0x07, 0, 0x78, 4, 1, 4, 0, 1};  // which program is number 1?
+    auto question = juce::MidiMessage::createSysExMessage(dir, 8);
+    run(30, &question);  // from an instrument: the answer goes everywhere
+    CHECK(std::count_if(editor.begin(), editor.end(), isSysex) == 1);
+    CHECK(std::count_if(other.begin(), other.end(), isSysex) == 1);
+
+    question.setTimeStamp(juce::Time::getMillisecondCounterHiRes() * .001);
+    p.editorPort().arrived().addMessageToQueue(question);
+    set(p, "modWheel", 1);
+    run(30, nullptr);
+    CHECK(std::count_if(editor.begin(), editor.end(), isSysex) == 1);
+    CHECK(std::count_if(other.begin(), other.end(), isSysex) == 0);
+    CHECK(std::any_of(other.begin(), other.end(), [](const auto& m) { return m.isControllerOfType(1); }));
+}
+
+#if JUCE_MAC
+// Through CoreMIDI, as another program sees the ports. Needs no ROMs.
+TEST(app_editor_port_devices) {
+    struct Heard : juce::MidiInputCallback {
+        void handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiMessage& m) override {
+            size = m.getRawDataSize();
+        }
+        std::atomic<int> size{0};
+    } heard;
+    EditorPort port;
+    port.prepare(48000);
+    if (!port.open()) {
+        std::puts("  skip: no MIDI, or K2000 Reborn is open");
+        return;
+    }
+    const auto find = [](const juce::Array<juce::MidiDeviceInfo>& all) {
+        for (const auto& d : all)
+            if (d.name == EditorPort::kName) return d.identifier;
+        return juce::String();
+    };
+    juce::String from, to;
+    for (int i = 0; i < 100 && (from.isEmpty() || to.isEmpty()); ++i) {
+        juce::Thread::sleep(20);
+        from = find(juce::MidiInput::getAvailableDevices());
+        to = find(juce::MidiOutput::getAvailableDevices());
+    }
+    CHECK(from.isNotEmpty() && to.isNotEmpty());
+    const auto in = juce::MidiInput::openDevice(from, &heard);
+    const auto out = juce::MidiOutput::openDevice(to);
+    CHECK(in && out);
+    if (!in || !out) return;
+    in->start();
+    const std::vector<uint8_t> data(9000, 0x55);  // as long as a program with many layers
+    const auto message = juce::MidiMessage::createSysExMessage(data.data(), int(data.size()));
+    juce::MidiBuffer block, got;
+    block.addEvent(message, 0);
+    port.send(block);
+    for (int i = 0; i < 100 && !heard.size; ++i) juce::Thread::sleep(20);
+    CHECK(heard.size == 9002);
+    port.read(got, 480);
+    out->sendMessageNow(message);
+    int size = 0;
+    for (int i = 0; i < 100 && !size; ++i) {
+        juce::Thread::sleep(20);
+        got.clear();
+        port.read(got, 480);
+        for (const auto m : got) size += m.numBytes;
+    }
+    CHECK(size == 9002);
+    in->stop();
+}
+#endif
+
 TEST(app_daw_clock) {
     if (noRoms()) return;
     struct Head : juce::AudioPlayHead {

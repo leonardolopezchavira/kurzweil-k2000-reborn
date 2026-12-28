@@ -29,6 +29,15 @@ This README tells you only about the changes in this fork. For all other informa
 
 Each version on the **Settings** page has a different memory. If you change the version, the app keeps the data of the other versions.
 
+### Connection to an editor
+
+- While the standalone app is open, it has a MIDI input and a MIDI output with the name **K2000 Reborn**. Other programs on the same Mac can use them. A MIDI interface is not necessary.
+- [KurzFiler for macOS](https://github.com/leonardolopezchavira/kurzfiler-arm-macos) finds these ports and can edit the programs of the emulator.
+- The MIDI devices that you select with the **Options** button continue to operate.
+- If you also connect a real K2000, refer to the [guide](docs/guide.md#an-editor-on-the-same-mac).
+
+This function is new. We did not do a test with ROM files on a Mac. The VST3 does not have these ports.
+
 ### ROM files
 
 - The app finds the new ROM files in your ROM folder. It identifies a file by its contents, not by its name.

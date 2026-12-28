@@ -1,5 +1,10 @@
 # Changelog
 
+## Not released yet
+
+- macOS: while the standalone app is open, it has a MIDI input and output of its own, "K2000 Reborn". An editor on the same
+  Mac connects to them without a MIDI interface. The answers to the editor don't go to the MIDI output of the Options button.
+
 ## 1.1.0
 
 - macOS 11 or later on Apple Silicon: the standalone app and the VST3.

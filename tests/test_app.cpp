@@ -8,6 +8,7 @@
 #include "app/engine.h"
 #include "app/host_clock.h"
 #include "app/midi_split.h"
+#include "app/reply_route.h"
 #include "app/resampler.h"
 #include "app/rom_id.h"
 #include "check.h"
@@ -532,4 +533,21 @@ TEST(host_clock) {
         play(clock, got, true, -.01, 0, 1000, 10);  // a count-in
         CHECK(got == (Messages{{240, {0xFA}}, {240, {0xF8}}}));
     }
+}
+
+TEST(reply_route) {
+    k2::app::ReplyRoute r;
+    const uint8_t sysex[] = {0xF0, 7}, note[] = {0x90, 60, 100};
+    CHECK(!r.toEditorOnly(sysex));  // nobody asked
+    r.asked();
+    CHECK(r.toEditorOnly(sysex) && !r.toEditorOnly(note));
+    r.pass(29);
+    CHECK(r.toEditorOnly(sysex));  // and the time starts again
+    r.pass(29);
+    CHECK(r.toEditorOnly(sysex));
+    r.pass(31);
+    CHECK(!r.toEditorOnly(sysex));
+    r.pass(1000);
+    r.asked();
+    CHECK(r.toEditorOnly(sysex));
 }

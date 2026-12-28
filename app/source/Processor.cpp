@@ -168,6 +168,9 @@ K2Processor::K2Processor(bool standalone)
     boost_ = params_.getRawParameterValue("boost");
     in_.ensureSize(kMidiBuffer);
     out_.ensureSize(kMidiBuffer);
+    asked_.ensureSize(kMidiBuffer);
+    port_.prepare(rate_);
+    if (first_) port_.open();
     startTimer(2000);
 }
 
@@ -243,6 +246,7 @@ juce::String K2Processor::projectNote() const {
 }
 
 void K2Processor::timerCallback() {
+    port_.keepApart();
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     if (++ticks_ % 30 == 0) saveMemory();
     if (engine_ || message_.isEmpty()) return;
@@ -473,6 +477,7 @@ void K2Processor::prepareToPlay(double rate, int) {
     const std::lock_guard<std::recursive_mutex> lock(stateLock_);
     rate_ = rate > 0 ? rate : 48000;
     setLatencySamples(k2::app::Engine::latency(rate_));
+    if (standalone_) port_.prepare(rate_);
     if (engine_) {
         const juce::ScopedLock callback(getCallbackLock());
         engine_->prepare(rate_);
@@ -492,6 +497,8 @@ void K2Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer
     const juce::ScopedNoDenormals noDenormals;
     const juce::ScopedLock lock(getCallbackLock());  // the host's wrapper holds it already
     const int frames = audio.getNumSamples();
+    asked_.clear();
+    if (standalone_ && frames > 0) port_.read(asked_, frames);
     if (!engine_) {
         audio.clear();
         midi.clear();
@@ -506,6 +513,9 @@ void K2Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer
                            at->getBpm().orFallback(0) / 60 / rate_, frames,
                            [this](int frame, const uint8_t* data, int size) { in_.addEvent(data, size, frame); });
     in_.addEvents(midi, 0, -1, 0);
+    in_.addEvents(asked_, 0, -1, 0);
+    for (const auto event : asked_)
+        if (event.data[0] == 0xF0) route_.asked();
 
     engine_->setVolume(volume_->load(), float(1 << juce::roundToInt(boost_->load())));
     for (size_t i = 0; i < controls_.size(); ++i)
@@ -534,7 +544,10 @@ void K2Processor::processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer
     }
     render(frames);
     midi.clear();
-    midi.addEvents(out_, 0, -1, 0);
+    for (const auto event : out_)
+        if (!route_.toEditorOnly(event.data)) midi.addEvent(event.data, event.numBytes, event.samplePosition);
+    route_.pass(frames / rate_);
+    if (standalone_) port_.send(out_);
 }
 
 // Goes on running, so that keys released meanwhile don't hang.

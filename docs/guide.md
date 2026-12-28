@@ -117,6 +117,21 @@ To save, put in a disk of your own (**New floppy** or **New hard disk** make for
 K2000 writes goes straight into the image file, so keep copies of images you care about. A disk can't be taken out while the K2000 writes on it. An image that is
 write-protected, or open in another program or another K2000 Reborn, is read only.
 
+### An editor on the same Mac
+
+While the standalone app is open on macOS, it has a MIDI input and output of its own, both named "K2000 Reborn". An editor such
+as [KurzFiler](https://github.com/leonardolopezchavira/kurzfiler-arm-macos) connects to them; nothing has to be chosen under
+**Options**, and the app takes its own ports out there when they are ticked. If the app is open twice, the first one has the
+ports. The VST3 has none: a DAW connects MIDI itself.
+
+What the K2000 plays or sends goes to these ports and to the MIDI output under **Options**. Only the answers to an editor's
+System Exclusive messages stay at the ports, until 30 seconds after the last one.
+
+**With a real K2000 at the MIDI input as well**, give the two different SysEx IDs. A K2000 sends an object in a message that makes
+every K2000 with the same ID store it. So when an editor reads program 200 of the real one, the emulator would overwrite its own
+200. In the emulator press **MIDI**, then the soft button **RECV**, and set **SysEx ID** to 1. Set the same number in the editor's
+settings for the emulator. The number is saved with the memory of each OS version.
+
 ## 6. What is saved where
 
 - **DAW project**: the K2000's memory, your samples, the panel's controls, and the paths of the disks. If a disk has

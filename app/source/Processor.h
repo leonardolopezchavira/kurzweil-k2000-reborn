@@ -15,7 +15,9 @@
 
 #include "app/engine.h"
 #include "Drives.h"
+#include "EditorPort.h"
 #include "app/host_clock.h"
+#include "app/reply_route.h"
 
 inline constexpr const char* kOsVersions[] = {"3.87C", "3.87C-6.0", "3.87C-VX", "1.0C"};  // the first one there is, unless told otherwise
 juce::String osText(const juce::String& os);  // for messages
@@ -42,6 +44,8 @@ public:
     void restartMachine();  // power off and on; the memory and the samples stay
     void eraseMemory();     // back to factory memory, without samples
     Drives& drives() { return drives_; }
+    EditorPort& editorPort() { return port_; }
+    const juce::MidiBuffer& toEditor() const { return out_; }  // of the last block; for tests
     juce::AudioProcessorValueTreeState& params() { return params_; }
     juce::PropertiesFile& settings() { return settings_; }
     void reloadSettings() {  // another instance may have changed them. JUCE itself doesn't lock them for this
@@ -129,6 +133,8 @@ private:
     juce::CriticalSection engineLock_;  // with the callback lock: for the exchange of the engine
     std::unique_ptr<k2::app::Engine> engine_;
     k2::app::HostClock clock_;
-    juce::MidiBuffer in_, out_;
+    juce::MidiBuffer in_, out_, asked_;
+    k2::app::ReplyRoute route_;
+    EditorPort port_;  // the standalone's
     Drives drives_;  // after the engine that it serves
 };
