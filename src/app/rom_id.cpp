@@ -14,8 +14,11 @@ const char* romName(const std::vector<uint8_t>& file) {
         {"eng_lo", 0x80000, 0x4F9ECFA6E43C46C5u},
         {"eng387_hi", 0x80000, 0xFA1F1AB7CB24FAB8u},
         {"eng387_lo", 0x80000, 0xD637CD2A662A62D3u},
+        // Setup ROMs: v1.2TS (base programs), v1.0 (Orchestral), v6.0 (other base programs), K2VX v5.00 (Contemporary and Orchestral)
         {"su_hi", 0x20000, 0x36B8C74E720C1D6Eu},
         {"su_lo", 0x20000, 0x86087D19DC1C99B5u},
+        {"su1_hi", 0x40000, 0x617C53099D03C771u},
+        {"su1_lo", 0x40000, 0x864B9FE8C0C72D38u},
         {"su6_hi", 0x40000, 0x53D1159EE3F2C3F4u},
         {"su6_lo", 0x40000, 0xBF5907DBB11376A8u},
         {"suvx_hi", 0x80000, 0x4D2419E8DC96E93Eu},
@@ -30,14 +33,14 @@ const char* romName(const std::vector<uint8_t>& file) {
         {"pcm4h", 0x100000, 0xDCD6507A4361D27Au},
         {"pcm4l", 0x100000, 0x71A8FE3281E9554Eu},
         {"fx", 0x10000, 0xD71224D7D4619104u},
-        {"orch1", 0x200000, 0xD927D607793686C0u},
-        {"orch2", 0x200000, 0x55FBD170596F0508u},
-        {"orch3", 0x200000, 0xFDC1CF9C8CB406C5u},
-        {"orch4", 0x200000, 0x8CC92CFCCE2D8266u},
-        {"cont1", 0x200000, 0x9EA15FACE3549D1Eu},
-        {"cont2", 0x200000, 0x77196D38F45BA125u},
-        {"cont3", 0x200000, 0xF5CE0E32164DCD0Du},
-        {"cont4", 0x200000, 0x499E613528893D1Au},
+        {"rm1_1", 0x200000, 0xD927D607793686C0u},
+        {"rm1_2", 0x200000, 0x55FBD170596F0508u},
+        {"rm1_3", 0x200000, 0xFDC1CF9C8CB406C5u},
+        {"rm1_4", 0x200000, 0x8CC92CFCCE2D8266u},
+        {"rm2_1", 0x200000, 0x9EA15FACE3549D1Eu},
+        {"rm2_2", 0x200000, 0x77196D38F45BA125u},
+        {"rm2_3", 0x200000, 0xF5CE0E32164DCD0Du},
+        {"rm2_4", 0x200000, 0x499E613528893D1Au},
     };
     uint64_t h = 0;
     for (const auto& k : known) {
@@ -60,7 +63,8 @@ bool halveDump(std::vector<uint8_t>& dump) {
 }
 
 std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {
-    const std::string eng = os == "1.0C" ? "eng" : "eng387", setup = os == "3.87C-6.0" ? "su6" : os == "3.87C-VX" ? "suvx" : "su";
+    const std::string eng = os == "1.0C" ? "eng" : "eng387";
+    const std::string setup = os == "3.87C-VX" ? "suvx" : os == "3.87C-1.0" ? "su1" : os == "3.87C-6.0" ? "su6" : "su";
     if (name == eng + "_hi") return &roms.engHi;
     if (name == eng + "_lo") return &roms.engLo;
     if (name == setup + "_hi") return &roms.setupHi;
@@ -69,22 +73,22 @@ std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::st
     if (name == "fx") return &roms.fx;
     for (size_t i = 0; i < 8; ++i)
         if (name == std::string("pcm") + char('1' + i / 2) + (i & 1 ? 'l' : 'h')) return &roms.pcm[i];
-    for (size_t i = 0; i < 8; ++i)
-        if (name == (i < 4 ? "orch" : "cont") + std::to_string(i % 4 + 1)) return &roms.blocks[i / 4][i % 4];
+    if (name.size() == 5 && name.compare(0, 4, "rm1_") == 0 && name[4] >= '1' && name[4] <= '4')
+        return &roms.rm1[size_t(name[4] - '1')];
+    if (name.size() == 5 && name.compare(0, 4, "rm2_") == 0 && name[4] >= '1' && name[4] <= '4')
+        return &roms.rm2[size_t(name[4] - '1')];
     return nullptr;
 }
 
 bool romNeeded(const std::string& name, const std::string& os) {
     Roms roms;
-    if ((name.rfind("orch", 0) == 0 || name.rfind("cont", 0) == 0) && os != "3.87C-VX") return false;
+    if (name.compare(0, 4, "rm1_") == 0 || name.compare(0, 4, "rm2_") == 0) return false;
     return romSlot(roms, name, os) && !(os == "1.0C" && (name == "su_hi" || name == "su_lo"));
 }
 
 void emptySockets(Roms& roms) {
     if (roms.setupHi.empty() || roms.setupLo.empty())
         for (auto* r : {&roms.setupHi, &roms.setupLo}) r->assign(0x20000, 0xFF);
-    for (auto& block : roms.blocks)
-        if (std::any_of(block.begin(), block.end(), [](const auto& chip) { return chip.empty(); })) block = {};
 }
 
 }  // namespace k2::app

@@ -14,12 +14,11 @@ example when it says what is missing. The last column is a name such dumps often
 |---|---|---|---|
 | `eng387_hi` | Engine ROM, OS v3.87C, high half | 512 KB | `Kurzweil-Engine-387C-HI.dat` |
 | `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
-| `su_hi` | Setup ROM v12, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89…u5` |
-| `su_lo` | Setup ROM v12, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52…u2` |
-| `su6_hi` | Setup ROM v6.0, high half | 256 KB | `K2VPhi,v,6,0.BIN` |
-| `su6_lo` | Setup ROM v6.0, low half | 256 KB | `K2VPlo,v,6,0.BIN` |
-| `suvx_hi` | Setup ROM K2VX v5, high half | 512 KB | `K2VX SETUP HI V 5.00 676D.BIN` |
-| `suvx_lo` | Setup ROM K2VX v5, low half | 512 KB | `K2VX SETUP LO V 5.00 5E13.BIN` |
+| `su_hi` | Setup ROM v1.2TS, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89….u5` |
+| `su_lo` | Setup ROM v1.2TS, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52….u2` |
+| `su6_hi`, `su6_lo` | Setup ROM v6.0 | 256 KB each | `K2VPhi,v,6,0.BIN`, `K2VPlo,v,6,0.BIN` |
+| `su1_hi`, `su1_lo` | Setup ROM v1.0 | 256 KB each | `ROM 1 - SETUP HI - 241A V1.0.bin`, `ROM 1 - SETUP LO - 6989 V1.0.bin` |
+| `suvx_hi`, `suvx_lo` | Setup ROM K2VX v5.00 | 512 KB each | `K2VX SETUP HI V 5.00 676D.BIN`, `K2VX SETUP LO V 5.00 5E13.BIN` |
 | `eng_hi` | Engine ROM, OS v1.0C, high half | 512 KB | `V1.0_HI.BIN` |
 | `eng_lo` | Engine ROM, OS v1.0C, low half | 512 KB | `V1.0_LO.BIN` |
 | `lcd_font` | The display's font | 1 KB | `lm24014w_0101.bin` |
@@ -32,22 +31,29 @@ example when it says what is missing. The last column is a name such dumps often
 | `pcm3l` | Sample ROM 3, low half | 1 MB | `k2m3l_3cde__830111-01…u46` |
 | `pcm4h` | Sample ROM 4, high half | 1 MB | `k2m4h_3f2d__830112-01…u42` |
 | `pcm4l` | Sample ROM 4, low half | 1 MB | `k2m4l_2e6d__830113-01…u47` |
-| `orch1` to `orch4` | Orchestral sound ROMs 1 to 4 (option "ROM 1") | 2 MB each | `k2xxrom1-1__830114-01n…u1` to `1-4…u4` |
-| `cont1` to `cont4` | Contemporary sound ROMs 1 to 4 (option "ROM 2") | 2 MB each | `k2xxrom2-1__830146-01n…u1` to `2-4…u4` |
+| `rm1_1`–`rm1_4` | Optional RM-1 Orchestral expansion, four 16-bit ROM chips | 2 MB each | `k2xxrom1-1__830114-01n…u1` through `k2xxrom1-4__830117-01n…u4` |
+| `rm2_1`–`rm2_4` | Optional RM-2 Contemporary expansion, four 16-bit ROM chips | 2 MB each | `k2xxrom2-1__830146-01n…u1` through `k2xxrom2-4__830134-01n…u4` |
+
+The RM-1 and RM-2 chips are optional. Install all four chips of a module; a partial module is rejected. Without the expansion chips the base 1–199 programs work normally. If a Setup ROM lists programs for a module that is not fitted (for example K2VX v5.00 without RM-1/RM-2), those program numbers still appear, but layers that use the missing module are silent while layers using the base PCM still play. Use v1.2TS for a base-only installation (see below). The chips are recognized by content, not filename. The OS addresses the base PCM ROM in sample slot 0, RM-1 Orchestral in slot 4 and RM-2 Contemporary in slot 5; the OS's bank switch maps these to sample-memory banks 4, 6 and 7 (v1.0C knows the base ROM and slot 4 as bank 6; v3.87C adds slot 5 as bank 7). Each expansion chip is a 16-bit word-mode ROM whose dump holds little-endian words (low byte first).
+
+The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM, and the K2000 needs the Setup ROM version that matches the installed ROM blocks. Four Setup ROM versions are recognized; each half must come from the same version:
+
+- **v1.2TS** (128 KB each): the base 199 programs only. With it the OS never reads the expansion chips and the program list stays at 1–199.
+- **v6.0** (256 KB each): 199 other base programs, from Acoustic Piano on.
+- **v1.0** (256 KB each): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
+- **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
+
+With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
-- **v3.87C** needs `eng387_hi`, `eng387_lo` and one pair of setup ROMs, which hold the factory sounds: `su_hi` and `su_lo` (the
-  first program is 3rd World Order) or `su6_hi` and `su6_lo` (Acoustic Piano);
-- **v3.87C with the Orchestral and Contemporary sounds** needs `eng387_hi`, `eng387_lo`, `suvx_hi`, `suvx_lo`, `orch1` to `orch4`
-  and `cont1` to `cont4`;
+- **v3.87C** needs `eng387_hi`, `eng387_lo` and one pair of setup ROMs;
 - **v1.0C** needs `eng_hi` and `eng_lo`;
-- **all** need the font, the effects ROM and the eight sample ROMs.
+- **both** need the font, the effects ROM and the eight base sample ROMs. RM-1 Orchestral and RM-2 Contemporary are optional expansions.
 
 Other versions of these ROMs, such as v3.54 or the "J" ones, are not recognized.
 
-A dump that was read as a larger chip, and so holds the ROM several times or behind empty space, works too. The setup ROM
-v1.30 is the same as v12.
+A dump that was read as a larger chip, and so holds the ROM several times or behind empty space, works too.
 
 Unpack .zip files first.
 
@@ -72,7 +78,8 @@ allow it: your ROM files or disks are there.
 - A right click presses a button together with its neighbour, as two fingers do on the real one: arrows, Chan/Bank, plus
   and minus, soft buttons 1+2, 3+4, 5+6. On a foot switch it holds the pedal.
 - On a Mac, Control and a click is a right click too.
-- The mouse wheel over the display or the big wheel turns the Alpha Wheel.
+- The mouse wheel over the display or the big wheel turns the Alpha Wheel: down for the next program, up for the one before.
+- **Keyboard** hides the keys, sliders, wheels and pedals, and shows them again. The drives stay, under the buttons.
 - Drag a corner to change the size.
 
 **Settings** has two more choices:
@@ -86,15 +93,15 @@ The volume starts at 80 %. The outputs A to D always carry the K2000's own level
 
 ## 4. OS versions
 
-With both pairs of setup ROMs in the folder, v3.87C appears in Settings twice: "OS v3.87C" has the sounds of setup ROM v12,
-"v3.87C, setup 6.0" those of v6.0. They count as two versions here.
-
-With the Orchestral and Contemporary sound ROMs and setup ROM K2VX v5 there is a third one, "v3.87C, Orch. + Contemp.": the
-199 sounds of v6.0, and 400 more as programs 600 to 999 (press 9, 1, 0, Enter for Solo Oboe; over MIDI, bank 9, program 10).
-
 One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. With both there it starts with v3.87C, and
 Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own
 programs, and both are kept. A DAW project opens with the version it was saved with.
+
+v3.87C has a button for each of its setup ROMs: K2VX v5.00, v1.0, v1.2TS and v6.0. They count as versions of their own here,
+each with its own memory, and the first one there, in that order, is used at first. K2000 Reborn 1.1.0 and older had one memory
+for v3.87C and setup ROM v1.2TS; it goes to v1.2TS if that is in the folder, else to the first one there. (The original
+project's 1.1.0 used K2VX v5.00 first, then v1.0, then v1.2TS, and its 1.2.0 goes by that.) In the
+standalone app the old files stay as they were.
 
 ## 5. Disks and files
 

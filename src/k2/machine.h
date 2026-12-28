@@ -25,8 +25,8 @@ struct Roms {
     std::vector<uint8_t> engHi, engLo, setupHi, setupLo, font;
     std::array<std::vector<uint8_t>, 8> pcm;  // sample ROMs: 1 high, 1 low, 2 high, ... 4 low
     std::vector<uint8_t> fx;                  // the effects unit's firmware
-    // The sound ROM options, four chips each, or empty: not fitted. Orchestral ("ROM 1"), Contemporary ("ROM 2").
-    std::array<std::array<std::vector<uint8_t>, 4>, 2> blocks = {};
+    std::array<std::vector<uint8_t>, 4> rm1;   // optional RM-1 Orchestral ROM, four 2 MB word-mode chips
+    std::array<std::vector<uint8_t>, 4> rm2;   // optional RM-2 Contemporary ROM, four 2 MB word-mode chips
 };
 
 struct BusEvent {
@@ -72,6 +72,7 @@ private:
     struct Free { void operator()(int16_t* p) const { std::free(p); } };
     using Samples = std::unique_ptr<int16_t[], Free>;
     Samples samples_;  // before calvin, which reads it
+    bool hasRm1_ = false, hasRm2_ = false;
 
 public:
     Scanner scanner;
