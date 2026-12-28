@@ -23,6 +23,6 @@ for bundle in "$out/K2000 Reborn.app" "$out/K2000 Reborn.vst3"; do
     codesign --verify --strict "$bundle"
 done
 cp README.md LICENSE CHANGELOG.md "$out/"
-cp docs/guide.md docs/panel.png "$out/docs/"
+cp docs/guide.md docs/panel.png docs/settings-mac.png "$out/docs/"
 ditto -c -k --keepParent "$out" "$out.zip"
 echo "dist: $PWD/$out.zip"

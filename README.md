@@ -1,94 +1,85 @@
-![K2000 Reborn: the front panel, with the K2000's program page on its display](docs/panel.png)
+# K2000 Reborn for macOS
 
-# K2000 Reborn
+This repository is a fork of [K2000 Reborn](https://github.com/rommix0/kurzweil-k2000-reborn), an emulator of the Kurzweil K2000 synthesizer. The initial program operates on Windows and Linux. This fork adds a version for Mac computers with Apple Silicon, and more factory sounds.
 
-An emulator of the Kurzweil K2000 synthesizer, as a standalone app and a VST3 for 64-bit Windows, Linux and
-macOS (Apple Silicon). It runs the
-K2000's original operating system and the original firmware of its effects unit, so the pages, the programs and the
-editing are those of the real machine.
+This README tells you only about the changes in this fork. For all other information, refer to the [README of the initial project](https://github.com/rommix0/kurzweil-k2000-reborn#readme) and to the [guide](docs/guide.md).
 
-**ROMs are not included.** You need dumps of a K2000's ROMs; the [guide](docs/guide.md#1-rom-files) lists which.
+![The Settings page shows the four versions that you can select](docs/settings-mac.png)
 
-## Features
+## Changes in this fork
 
-- Runs OS v3.87C or v1.0C. The ROMs of one version are enough; with both, Settings switches between them.
-- 24 voices, all 31 algorithms, the effects and the sequencer.
-- The whole front panel: display (light or dark), buttons, Alpha Wheel, five octaves of keys, wheels, pressure, pedals.
-- MIDI in and out, and the DAW's clock.
-- Five stereo outputs: the mix, and the output pairs A to D.
-- 64 MB of sample RAM, saved with the DAW's project.
-- A floppy and two SCSI drives, for floppy, hard disk and CD images.
-- Loads loose `.KRZ`, `.K25`, `.K26`, `.MID`, `.WAV` and `.AIF` files: drop them on the window.
+### macOS
 
-## Getting started
+- The standalone app and the VST3 operate on a Mac with Apple Silicon (M1 or newer). macOS 11 or newer is necessary.
+- The sound calculations give the same results on macOS as on Linux. We compared a sound file from the two systems, and the files were identical.
+- To do a right-click on the panel, you can hold the Control key and click.
+- The app keeps its memory and samples in `~/Library/Application Support/K2000 Reborn`.
+- You can drop a folder on the window. The app ignores the hidden files that macOS puts in folders.
 
-1. Download the release from the [Releases page](https://github.com/leonardolopezchavira/kurzweil-k2000-reborn/releases)
-   (this fork has the macOS one) and unpack it.
-   - **Standalone app**: start `K2000 Reborn` from the unpacked folder.
-   - **VST3**: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an administrator), on
-     Linux to `~/.vst3`, or on macOS to `~/Library/Audio/Plug-Ins/VST3`. Then let your DAW scan for plugins.
-   - **macOS** blocks a downloaded copy, because it is not signed with an Apple developer ID; the
-     [guide](docs/guide.md#2-first-start) says how to allow it. A copy built on your own Mac just starts.
-2. Put your ROM files in one folder. Their names don't matter.
-3. Press **Settings**, then **Choose the ROM folder**. A message names what is missing. The very first start sets up the
-   memory and takes some seconds.
-4. Turn the big wheel to choose a program, and play.
+### Factory sounds of setup ROM v6.0
 
-The [guide](docs/guide.md) explains the panel, disks, what is saved where, and what differs from a real K2000. What the
-K2000 saves to a disk goes straight into the image file, so keep copies of images you care about.
+- OS v3.87C can use setup ROM v6.0. The first programs of this ROM are Acoustic Piano and Stage Piano.
+- To use these sounds, click **v3.87C, setup 6.0** on the **Settings** page.
 
-## Building
+### Orchestral and Contemporary sounds
 
-You need CMake and a C++17 compiler: Visual Studio 2022 on Windows, GCC and Ninja on Linux, Xcode or its
-command line tools on macOS (`xcode-select --install`). JUCE 8.0.16 is downloaded, or
-taken from `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>`.
+- OS v3.87C can use the Orchestral and Contemporary sound ROMs. Setup ROM K2VX v5 is also necessary.
+- These ROMs add 400 programs. Their numbers are 600 thru 999. Programs 1 thru 199 are the programs of setup ROM v6.0.
+- To use these sounds, click **v3.87C, Orch. + Contemp.** on the **Settings** page.
 
-The app and the VST3, on Windows:
+Each version on the **Settings** page has a different memory. If you change the version, the app keeps the data of the other versions.
 
-    cmake -S . -B build-app -G "Visual Studio 17 2022" -A x64 -DK2_BUILD_APP=ON -DK2_ASIO_SDK_DIR=<ASIO SDK folder>
-    cmake --build build-app --config Release
+### ROM files
 
-On Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release` in place of `-G "Visual Studio 17 2022" -A x64`, and leave out the ASIO
-SDK. Without it the Windows app has the Windows audio drivers only. Both programs are then in
-`build-app/app/K2000Reborn_artefacts/Release`.
+- The app finds the new ROM files in your ROM folder. It identifies a file by its contents, not by its name.
+- Some ROM files are larger than the ROM. They contain empty space or more than one copy of the data. The app can use these files.
 
-On macOS:
+### Correction
 
-    cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DK2_BUILD_APP=ON
-    cmake --build build-app --parallel
+- The K2000 can play a sample in reverse from a point after the end of the sample. The initial program made no sound for these samples. Now you can hear them. Three drum programs of setup ROM v6.0 use this function on some keys.
 
-`tools/dist.ps1` (Windows), `tools/dist.sh` (Linux) and `tools/dist-mac.sh` (macOS) make the release archives.
+## Installation on a Mac
 
-## Testing
+**The ROM files are not included.** You must have the ROM files of a K2000. The [guide](docs/guide.md#1-rom-files) gives a list of the files.
 
-`python tools/get_roms.py <folder with your ROM dumps>` copies the files the tests need to `roms/`. The engine without the
-app needs no JUCE:
+Apple did not notarize this app. Thus, macOS stops the app until you do step 3.
 
-    cmake -S . -B build-msvc -G "Visual Studio 17 2022" -A x64
-    cmake --build build-msvc --config Release
-    build-msvc\Release\k2_tests.exe
-    python tests/check_k2emu.py build-msvc/Release/k2emu.exe roms k2.nv
-    python tests/check_programs.py build-msvc/Release/k2emu.exe roms k2.nv
+1. Download the ZIP file for macOS from the [Releases page](https://github.com/leonardolopezchavira/kurzweil-k2000-reborn/releases).
+2. Double-click the ZIP file. A folder with the app and the VST3 appears.
+3. Remove the macOS block from the folder:
+   1. Open **Terminal**.
+   2. Type `xattr -dr com.apple.quarantine ` with a space at the end.
+   3. Drag the folder onto the Terminal window.
+   4. Push the Return key.
+4. To use the standalone app, drag **K2000 Reborn.app** to the **Applications** folder. Then double-click it.
+5. To use the VST3, copy **K2000 Reborn.vst3** to `~/Library/Audio/Plug-Ins/VST3`. Then scan for plug-ins in your DAW.
+6. Click **Settings**. Then click **Choose the ROM folder** and select the folder that contains your ROM files.
 
-The last two need a saved memory file, `k2.nv`, made below. The last one plays all 199 programs, or 599 with `--os 3.87C-VX`.
+If macOS asks for access to the folder with your ROM files or disk images, click **Allow**.
 
-The app's tests are `k2_app_tests.exe app_` in the `build-app` folder. `speed` instead of `app_` measures the plugin (a
-minute, on a quiet computer).
+## Build the app on a Mac
 
-### k2emu, without a window
+CMake and the Xcode command line tools are necessary. To install the command line tools, type `xcode-select --install` in Terminal.
 
-`k2emu` runs the machine from the command line; alone, it lists its options. This goes from blank memory to the program
-page and keeps the memory:
+To build the app and the VST3, type these commands:
 
-    build-msvc\Release\k2emu.exe --run 3000 --press enter --run 45000 --screen --ram-out k2.nv
+```sh
+cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DK2_BUILD_APP=ON
+cmake --build build-app --parallel
+```
 
-And this plays the vibes program into a file:
+CMake puts the app and the VST3 in `build-app/app/K2000Reborn_artefacts/Release`. macOS does not stop an app that you build on your Mac.
 
-    build-msvc\Release\k2emu.exe --ram-in k2.nv --run 3000 --midi C054 --run 1000 --wav vibes.wav --midi 903C64 --run 2000 --midi 803C40 --run 3000
+To make the ZIP file for a release, type `tools/dist-mac.sh`.
 
-## Licence
+## Tests
 
-[AGPLv3](LICENSE). The panel's lettering is Nimbus Sans Narrow, copyright (URW)++ Design & Development, AGPLv3 with a font
-exception.
+- We used the app on a MacBook Air (M1) with a MIDI keyboard.
+- We used the VST3 in Ableton Live 12 Suite.
+- We loaded files from two SCSI disk images.
+- We compared some of the programs with a real K2000 that has OS v3.87.
+- We did not do a test of OS v1.0C on a Mac.
 
-Not affiliated with Kurzweil or Young Chang. Their names are used only to say what is emulated.
+## License
+
+The license is [AGPLv3](LICENSE), the same as for the initial project. This project has no connection with Kurzweil or Young Chang.
