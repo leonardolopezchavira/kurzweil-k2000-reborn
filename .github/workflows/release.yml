@@ -1,0 +1,57 @@
+# Builds the macOS release and publishes it on the Releases page. No ROMs: the archive holds only what the repository holds.
+#
+# - Push a tag such as v1.1.0, or publish a release with a new tag on the Releases page: the archive, its checksum and the
+#   text of docs/release-notes/<tag>.md go to that release.
+# - Run it by hand (Actions > Release > Run workflow): it only builds the archive and keeps it as a workflow artifact.
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version of the app
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -nE 's/^ *VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' app/CMakeLists.txt | head -1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, but app/CMakeLists.txt has version $version"
+            exit 1
+          fi
+      - name: Archive
+        run: BUILD=build-app tools/dist-mac.sh
+      - name: Tests
+        run: |
+          cmake --build build-app --parallel "$(sysctl -n hw.ncpu)"
+          build-app/k2_tests
+          build-app/k2_rt_tests
+          "$(find build-app -name k2_app_tests -type f -perm +111 | head -1)" app_
+      - name: Name without spaces, and the checksum
+        run: |
+          mkdir upload
+          for zip in dist/*.zip; do cp "$zip" "upload/$(basename "$zip" | tr ' ' '-')"; done
+          cd upload && shasum -a 256 *.zip | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K2000-Reborn-macos-release
+          path: upload/*
+          if-no-files-found: error
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/release-notes/$GITHUB_REF_NAME.md"
+          title="K2000 Reborn ${GITHUB_REF_NAME#v} for macOS"
+          # The release is already there if the tag was made on the Releases page.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --title "$title" --notes-file "$notes"
+            gh release upload "$GITHUB_REF_NAME" upload/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" upload/* --title "$title" --notes-file "$notes"
+          fi

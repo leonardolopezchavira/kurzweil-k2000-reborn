@@ -22,7 +22,8 @@ editing are those of the real machine.
 
 ## Getting started
 
-1. Unpack the release.
+1. Download the release from the [Releases page](https://github.com/leonardolopezchavira/kurzweil-k2000-reborn/releases)
+   (this fork has the macOS one) and unpack it.
    - **Standalone app**: start `K2000 Reborn` from the unpacked folder.
    - **VST3**: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an administrator), on
      Linux to `~/.vst3`, or on macOS to `~/Library/Audio/Plug-Ins/VST3`. Then let your DAW scan for plugins.
