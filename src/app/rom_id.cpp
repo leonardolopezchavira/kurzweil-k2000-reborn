@@ -1,5 +1,7 @@
 #include "app/rom_id.h"
 
+#include <algorithm>
+
 namespace k2::app {
 
 const char* romName(const std::vector<uint8_t>& file) {
@@ -12,13 +14,15 @@ const char* romName(const std::vector<uint8_t>& file) {
         {"eng_lo", 0x80000, 0x4F9ECFA6E43C46C5u},
         {"eng387_hi", 0x80000, 0xFA1F1AB7CB24FAB8u},
         {"eng387_lo", 0x80000, 0xD637CD2A662A62D3u},
-        // Setup ROMs: v1.2TS (base programs), v1.0 (Orchestral), K2VX v5.00 (Contemporary and Orchestral)
+        // Setup ROMs: v1.2TS (base programs), v1.0 (Orchestral), v6.0 (other base programs), K2VX v5.00 (Contemporary and Orchestral)
         {"su_hi", 0x20000, 0x36B8C74E720C1D6Eu},
         {"su_lo", 0x20000, 0x86087D19DC1C99B5u},
-        {"su_hi", 0x40000, 0x617C53099D03C771u},
-        {"su_lo", 0x40000, 0x864B9FE8C0C72D38u},
-        {"su_hi", 0x80000, 0x4D2419E8DC96E93Eu},
-        {"su_lo", 0x80000, 0x584F49A3A09B1F26u},
+        {"su1_hi", 0x40000, 0x617C53099D03C771u},
+        {"su1_lo", 0x40000, 0x864B9FE8C0C72D38u},
+        {"su6_hi", 0x40000, 0x53D1159EE3F2C3F4u},
+        {"su6_lo", 0x40000, 0xBF5907DBB11376A8u},
+        {"suvx_hi", 0x80000, 0x4D2419E8DC96E93Eu},
+        {"suvx_lo", 0x80000, 0x584F49A3A09B1F26u},
         {"lcd_font", 0x400, 0xD6892BF6D227E4D1u},
         {"pcm1h", 0x100000, 0x7EA011B6A3952A8Fu},
         {"pcm1l", 0x100000, 0xC78E8224560284DFu},
@@ -50,12 +54,21 @@ const char* romName(const std::vector<uint8_t>& file) {
     return nullptr;
 }
 
+bool halveDump(std::vector<uint8_t>& dump) {
+    const auto middle = dump.begin() + std::ptrdiff_t(dump.size() / 2);
+    if (dump.size() < 2 || dump.size() % 2) return false;
+    if (!std::equal(dump.begin(), middle, middle) && !std::all_of(dump.begin(), middle, [](uint8_t b) { return b == 0xFF; })) return false;
+    dump.erase(dump.begin(), middle);
+    return true;
+}
+
 std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {
-    const std::string eng = os == "3.87C" ? "eng387" : "eng";
+    const std::string eng = os == "1.0C" ? "eng" : "eng387";
+    const std::string setup = os == "3.87C-VX" ? "suvx" : os == "3.87C-1.0" ? "su1" : os == "3.87C-6.0" ? "su6" : "su";
     if (name == eng + "_hi") return &roms.engHi;
     if (name == eng + "_lo") return &roms.engLo;
-    if (name == "su_hi") return &roms.setupHi;
-    if (name == "su_lo") return &roms.setupLo;
+    if (name == setup + "_hi") return &roms.setupHi;
+    if (name == setup + "_lo") return &roms.setupLo;
     if (name == "lcd_font") return &roms.font;
     if (name == "fx") return &roms.fx;
     for (size_t i = 0; i < 8; ++i)

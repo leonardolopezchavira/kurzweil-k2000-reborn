@@ -14,8 +14,11 @@ example when it says what is missing. The last column is a name such dumps often
 |---|---|---|---|
 | `eng387_hi` | Engine ROM, OS v3.87C, high half | 512 KB | `Kurzweil-Engine-387C-HI.dat` |
 | `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
-| `su_hi` | Setup ROM, high half (v1.2TS 128 KB, v1.0 256 KB or K2VX v5.00 512 KB) | 128–512 KB | `k2j-k2rj_su_hi__v12ts_5e89….u5`, `ROM 1 - SETUP HI - 241A V1.0.bin`, `K2VX SETUP HI V 5.00 676D.BIN` |
-| `su_lo` | Setup ROM, low half | 128–512 KB | `k2j-k2rj_su_lo__v12ts_2f52….u2`, `ROM 1 - SETUP LO - 6989 V1.0.bin`, `K2VX SETUP LO V 5.00 5E13.BIN` |
+| `su_hi` | Setup ROM v1.2TS, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89….u5` |
+| `su_lo` | Setup ROM v1.2TS, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52….u2` |
+| `su6_hi`, `su6_lo` | Setup ROM v6.0 | 256 KB each | `K2VPhi,v,6,0.BIN`, `K2VPlo,v,6,0.BIN` |
+| `su1_hi`, `su1_lo` | Setup ROM v1.0 | 256 KB each | `ROM 1 - SETUP HI - 241A V1.0.bin`, `ROM 1 - SETUP LO - 6989 V1.0.bin` |
+| `suvx_hi`, `suvx_lo` | Setup ROM K2VX v5.00 | 512 KB each | `K2VX SETUP HI V 5.00 676D.BIN`, `K2VX SETUP LO V 5.00 5E13.BIN` |
 | `eng_hi` | Engine ROM, OS v1.0C, high half | 512 KB | `V1.0_HI.BIN` |
 | `eng_lo` | Engine ROM, OS v1.0C, low half | 512 KB | `V1.0_LO.BIN` |
 | `lcd_font` | The display's font | 1 KB | `lm24014w_0101.bin` |
@@ -33,21 +36,24 @@ example when it says what is missing. The last column is a name such dumps often
 
 The RM-1 and RM-2 chips are optional. Install all four chips of a module; a partial module is rejected. Without the expansion chips the base 1–199 programs work normally. If a Setup ROM lists programs for a module that is not fitted (for example K2VX v5.00 without RM-1/RM-2), those program numbers still appear, but layers that use the missing module are silent while layers using the base PCM still play. Use v1.2TS for a base-only installation (see below). The chips are recognized by content, not filename. The OS addresses the base PCM ROM in sample slot 0, RM-1 Orchestral in slot 4 and RM-2 Contemporary in slot 5; the OS's bank switch maps these to sample-memory banks 4, 6 and 7 (v1.0C knows the base ROM and slot 4 as bank 6; v3.87C adds slot 5 as bank 7). Each expansion chip is a 16-bit word-mode ROM whose dump holds little-endian words (low byte first).
 
-The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM (`su_hi`/`su_lo`), and the K2000 needs the Setup ROM version that matches the installed ROM blocks. Three Setup ROM versions are recognized; each half must come from the same version:
+The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM, and the K2000 needs the Setup ROM version that matches the installed ROM blocks. Four Setup ROM versions are recognized; each half must come from the same version:
 
 - **v1.2TS** (128 KB each): the base 199 programs only. With it the OS never reads the expansion chips and the program list stays at 1–199.
-- **v1.0** (256 KB each, often named `ROM 1 - SETUP HI/LO`): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
+- **v6.0** (256 KB each): 199 other base programs, from Acoustic Piano on.
+- **v1.0** (256 KB each): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
 - **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
 
-If the folder has more than one complete pair, the largest is used: K2VX v5.00 over v1.0, and v1.0 over v1.2TS. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
+With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
-- **v3.87C** needs `eng387_hi`, `eng387_lo`, `su_hi` and `su_lo`;
+- **v3.87C** needs `eng387_hi`, `eng387_lo` and one pair of setup ROMs;
 - **v1.0C** needs `eng_hi` and `eng_lo`;
 - **both** need the font, the effects ROM and the eight base sample ROMs. RM-1 Orchestral and RM-2 Contemporary are optional expansions.
 
 Other versions of these ROMs, such as v3.54 or the "J" ones, are not recognized.
+
+A dump that was read as a larger chip, and so holds the ROM several times or behind empty space, works too.
 
 Unpack .zip files first.
 
@@ -56,8 +62,13 @@ Unpack .zip files first.
 Press **Settings**, then **Choose the ROM folder**. A message names what is missing. The very first start sets up the
 memory and takes some seconds.
 
-The VST3: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (Linux: `~/.vst3`) and let your DAW
-scan for plugins. In the standalone app, choose your sound card and MIDI inputs with the **Options** button at the top.
+The VST3: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (Linux: `~/.vst3`, macOS:
+`~/Library/Audio/Plug-Ins/VST3`) and let your DAW scan for plugins. In the standalone app, choose your sound card and MIDI inputs with the **Options** button at the top.
+
+On macOS a downloaded copy is blocked at first, because it is not signed with an Apple developer ID. To allow it, open
+Terminal, type `xattr -dr com.apple.quarantine ` with a space at the end, drag the unpacked folder onto the Terminal window
+and press Return. Do this before you copy the VST3. If macOS asks whether K2000 Reborn may read a folder, such as Documents,
+allow it: your ROM files or disks are there.
 
 ## 3. The panel
 
@@ -66,6 +77,7 @@ scan for plugins. In the standalone app, choose your sound card and MIDI inputs 
   PressForThunder! only rumbles when pressed. Your keyboard's aftertouch works too.
 - A right click presses a button together with its neighbour, as two fingers do on the real one: arrows, Chan/Bank, plus
   and minus, soft buttons 1+2, 3+4, 5+6. On a foot switch it holds the pedal.
+- On a Mac, Control and a click is a right click too.
 - The mouse wheel over the display or the big wheel turns the Alpha Wheel: down for the next program, up for the one before.
 - **Keyboard** hides the keys, sliders, wheels and pedals, and shows them again. The drives stay, under the buttons.
 - Drag a corner to change the size.
@@ -84,6 +96,11 @@ The volume starts at 80 %. The outputs A to D always carry the K2000's own level
 One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. With both there it starts with v3.87C, and
 Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own
 programs, and both are kept. A DAW project opens with the version it was saved with.
+
+v3.87C has a button for each of its setup ROMs: K2VX v5.00, v1.0, v1.2TS and v6.0. They count as versions of their own here,
+each with its own memory, and the first one there, in that order, is used at first. K2000 Reborn 1.1.0 and older had one memory
+for v3.87C; it goes to the setup ROM those versions used: K2VX v5.00 if it is in the folder, else v1.0, else v1.2TS. In the
+standalone app the old files stay as they were.
 
 ## 5. Disks and files
 
@@ -110,8 +127,8 @@ write-protected, or open in another program or another K2000 Reborn, is read onl
 
 - **DAW project**: the K2000's memory, your samples, the panel's controls, and the paths of the disks. If a disk has
   moved, a message names it, and the project remembers it.
-- **Standalone app**: the memory and samples in `%APPDATA%\K2000 Reborn` (Linux: `~/.config/K2000 Reborn`), every minute
-  and on closing.
+- **Standalone app**: the memory and samples in `%APPDATA%\K2000 Reborn` (Linux: `~/.config/K2000 Reborn`, macOS:
+  `~/Library/Application Support/K2000 Reborn`), every minute and on closing.
 
 ## 7. What differs from a real K2000
 

@@ -16,7 +16,7 @@ editing are those of the real machine.
 - MIDI in and out, and the DAW's clock.
 - Five stereo outputs: the mix, and the output pairs A to D.
 - Base PCM sample ROM plus optional RM-1 Orchestral and RM-2 Contemporary expansion ROMs.
-- Recognizes Setup ROM v1.2TS, v1.0 and K2VX v5.00; K2VX v5.00 adds the 600–799 VX programs, Contemporary 800–899 and
+- Recognizes Setup ROM v1.2TS, v6.0, v1.0 and K2VX v5.00; K2VX v5.00 adds the 600–799 VX programs, Contemporary 800–899 and
   Orchestral 900–999 (see the [guide](docs/guide.md#1-rom-files)).
 - 64 MB of sample RAM, saved with the DAW's project.
 - A floppy and two SCSI drives, for floppy, hard disk and CD images.
@@ -50,7 +50,12 @@ On Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release` in place of `-G "Visual Studi
 SDK. Without it the Windows app has the Windows audio drivers only. Both programs are then in
 `build-app/app/K2000Reborn_artefacts/Release`.
 
-`tools/dist.ps1` (Windows) and `tools/dist.sh` (Linux) make the release archives.
+On macOS 11 or later, with the Xcode command line tools:
+
+    cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DK2_BUILD_APP=ON
+    cmake --build build-app --parallel
+
+`tools/dist.ps1` (Windows), `tools/dist.sh` (Linux) and `tools/dist-mac.sh` (Apple Silicon) make the release archives.
 
 ## Testing
 

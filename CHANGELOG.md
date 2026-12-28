@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Settings has a button for each setup ROM of OS v3.87C in the ROM folder: K2VX v5.00, v1.0, v1.2TS and v6.0. Each has its own
+  memory. The memory that version 1.1.0 or older saved for v3.87C goes to the setup ROM that version used.
+
+From the fork by leonardolopezchavira:
+
+- It builds on macOS 11 or later: the standalone app and the VST3 (`tools/dist-mac.sh` makes the Apple Silicon archive).
+- Setup ROM v6.0 is recognized (Acoustic Piano, Stage Piano, ...).
+- Samples played backwards from above their end sound; a few keys of three drum programs of setup ROM v6.0 need it.
+- ROM dumps read as a larger chip, with the contents repeated or behind empty space, are recognized.
+- A folder dropped on the window may hold the hidden files that macOS leaves in folders; they are passed over.
+
 ## 1.1.0
 
 - The panel's **Keyboard** button hides the keys, sliders, wheels and pedals; the choice is remembered.

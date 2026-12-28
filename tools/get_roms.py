@@ -47,17 +47,25 @@ def unzip(name, *members):
 eng_hi, eng_lo = unzip("Kurzweil_K2000_v1.0_Calvin.zip", "V1.0_HI.BIN", "V1.0_LO.BIN")
 eng387_hi, eng387_lo = unzip("Kurzweil K2000 v3.87C (Calvin) OS Firmware ROMs.zip", "Kurzweil-Engine-387C-HI.dat", "Kurzweil-Engine-387C-LO.dat")
 (fx,) = unzip("Kurzweil-K2000-v3.54-_Janis_-OS-Audio-extra.zip", "KurzweilK2000/K2audio,v,4.BIN")
+su6_hi, su6_lo = unzip("Kurzweil-K2000-v3.54-_Janis_-OS-Audio-extra.zip", "KurzweilK2000/K2VPhi,v,6,0.BIN", "KurzweilK2000/K2VPlo,v,6,0.BIN")
 su_hi, su_lo = one("k2000/*su_hi*v12ts*"), one("k2000/*su_lo*v12ts*")
 font = one("lm24014w_0101.bin")
 check("engine ROM", interleave(eng_hi, eng_lo), "a74c772b")
 check("v3.87C engine ROM", interleave(eng387_hi, eng387_lo), "e12566f7")
 check("setup ROM", interleave(su_hi, su_lo), "25c69a33")
+check("setup ROM v6.0", interleave(su6_hi, su6_lo), "feba37e4")
 check("effects ROM", fx, "ff58bb86")
 if len(font) != 1024:
     sys.exit("lm24014w_0101.bin is not 1024 bytes")
 
-files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "eng387_hi": eng387_hi, "eng387_lo": eng387_lo, "su_hi": su_hi, "su_lo": su_lo, "lcd_font": font, "fx": fx}
+files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "eng387_hi": eng387_hi, "eng387_lo": eng387_lo, "su_hi": su_hi, "su_lo": su_lo, "su6_hi": su6_hi, "su6_lo": su6_lo, "lcd_font": font, "fx": fx}
 files.update({f"pcm{c}": sample_rom(c) for c in ("1h", "1l", "2h", "2l", "3h", "3l", "4h", "4l")})
+
+if (src / "Kurzweil K2VX Setup V5.zip").is_file():  # the setup ROM for both expansions
+    files["suvx_hi"], files["suvx_lo"] = unzip("Kurzweil K2VX Setup V5.zip", "K2VX SETUP HI V 5.00 676D.BIN", "K2VX SETUP LO V 5.00 5E13.BIN")
+    check("setup ROM K2VX v5", interleave(files["suvx_hi"], files["suvx_lo"]), "4480e0b6")
+if (src / "Kurzweil k2000 OS V3.01J.zip").is_file():  # the setup ROM for RM-1
+    files["su1_hi"], files["su1_lo"] = unzip("Kurzweil k2000 OS V3.01J.zip", "KURZWEIL/ROM 1 - SETUP HI - 241A V1.0.bin", "KURZWEIL/ROM 1 - SETUP LO - 6989 V1.0.bin")
 
 # Optional 2003 RM-1/RM-2 expansion chips. They are 16-bit word-mode ROMs;
 # keep each chip's byte order intact. A partially present module is an error.
