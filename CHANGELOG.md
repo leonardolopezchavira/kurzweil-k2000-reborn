@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - The panel's **Keyboard** button hides the keys, sliders, wheels and pedals; the choice is remembered.
 - The mouse wheel goes the way of the program list: down for the next program, up for the one before.

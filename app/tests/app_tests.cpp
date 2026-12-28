@@ -1135,7 +1135,7 @@ TEST(app_panel_without_keyboard) {  // like the rack module: the drives move up 
         };
         for (int x = 0; x < 1200; ++x) {
             for (int y = 0; y < 309; ++y) wrong += differs(x, y, y);
-            if (x > 340)
+            if (x > 340 && x < 1180)  // right of it the window has its resize corner
                 for (int y = 314; y < 348; ++y) wrong += differs(x, y, y + 212);
         }
         CHECK_EQ(wrong, 0);
