@@ -17,9 +17,9 @@
 #include "Drives.h"
 #include "app/host_clock.h"
 
-// v3.87C once for each setup ROM. The first one there is, unless told otherwise.
+// v3.87C once for each setup ROM. v1.2TS is the default when it is there; then K2VX v5.00, v1.0, v6.0.
 inline constexpr const char* kOsVersions[] = {"3.87C-VX", "3.87C-1.0", "3.87C-1.2TS", "3.87C-6.0", "1.0C"};
-inline constexpr const char* kOldName = "3.87C";  // up to version 1.1.0, whatever the setup ROM: it took the first of these that was there
+inline constexpr const char* kOldName = "3.87C";  // up to version 1.1.0, whatever the setup ROM: one memory for v3.87C
 
 class K2Processor : public juce::AudioProcessor, private juce::Timer {
 public:
