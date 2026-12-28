@@ -35,8 +35,8 @@ std::vector<int32_t> makeFilter() {
 
 }  // namespace
 
-Calvin::Calvin(std::vector<int16_t> rom, const int16_t* ram, size_t ramWords)
-    : rom_(std::move(rom)), ram_(ram), ramWords_(ramWords), filter_(makeFilter()), words_(0x8000) {
+Calvin::Calvin(std::vector<int16_t> rom, const int16_t* ram, size_t ramWords, Blocks blocks)
+    : rom_(std::move(rom)), blocks_(std::move(blocks)), ram_(ram), ramWords_(ramWords), filter_(makeFilter()), words_(0x8000) {
     reset();
 }
 
@@ -73,9 +73,17 @@ void Calvin::write(uint32_t offset, uint16_t value) {
 
 void Calvin::begin(Voice& v, const uint16_t* reg) {
     const auto address = [reg](int i) { return uint32_t(reg[i]) << 16 | reg[i + 1]; };
-    const bool ram = address(2) >= kRam;
-    const int64_t base = ram ? kRam : 0, size = int64_t(ram ? ramWords_ : rom_.size());
-    v.data = ram ? ram_ : rom_.data();
+    int64_t base = 0, size = int64_t(rom_.size());
+    v.data = rom_.data();
+    if (address(2) >= kRam) {
+        base = kRam;
+        size = int64_t(ramWords_);
+        v.data = ram_;
+    } else if (const uint32_t n = (address(2) - kBlocks) / kBlockWords; n < blocks_.size()) {  // below kBlocks it wraps round
+        base = kBlocks + n * kBlockWords;
+        size = int64_t(blocks_[n].size());
+        v.data = blocks_[n].data();
+    }
     v.start = address(0) - base;
     v.end = address(2) - base;
     v.loop = address(4) - base;

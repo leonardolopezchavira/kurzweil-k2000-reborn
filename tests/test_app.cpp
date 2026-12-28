@@ -455,6 +455,17 @@ TEST(rom_id_387) {
         CHECK(six.setupHi.empty() || (what && std::string(what) == name));
         CHECK(k2::app::romNeeded(name, "3.87C-6.0") && !k2::app::romNeeded(name, "3.87C") && !k2::app::romNeeded(name, "1.0C"));
     }
+    k2::Roms vx = loadRoms(K2_ROM_DIR, "3.87C-VX");
+    for (const char* name : {"suvx_hi", "suvx_lo", "orch1", "orch2", "orch3", "orch4", "cont1", "cont2", "cont3", "cont4"}) {
+        const auto& data = *k2::app::romSlot(vx, name, "3.87C-VX");
+        const char* what = k2::app::romName(data);
+        CHECK(data.empty() || (what && std::string(what) == name));
+        CHECK(k2::app::romNeeded(name, "3.87C-VX") && !k2::app::romNeeded(name, "3.87C") && !k2::app::romNeeded(name, "1.0C"));
+    }
+    vx = {};  // three chips of one block and all of the other
+    for (const char* name : {"orch1", "orch2", "orch4", "cont1", "cont2", "cont3", "cont4"}) k2::app::romSlot(vx, name, "3.87C")->resize(2);
+    k2::app::emptySockets(vx);
+    CHECK(vx.blocks[0][0].empty() && vx.blocks[0][3].empty() && vx.blocks[1][0].size() == 2);
     CHECK(!k2::app::romNeeded("su_hi", "3.87C-6.0") && k2::app::romNeeded("eng387_hi", "3.87C-6.0"));
     CHECK(!k2::app::romSlot(roms, "eng_hi", "3.87C") && !k2::app::romSlot(roms, "eng387_hi"));
 }

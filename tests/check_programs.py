@@ -1,11 +1,12 @@
-"""Plays all 199 programs through the effects unit: six notes each (keys 36, 60, 84, velocities 40, 120), then 20 s of silence.
+"""Plays all programs (199; with --os 3.87C-VX also 600 to 999) through the effects unit: six notes each (keys 36, 60, 84, velocities 40, 120), then 20 s of silence.
 Run: python tests/check_programs.py [--os 3.87C] K2EMU ROMS SAVED_RAM [PROGRAM ...]   (two minutes on 12 threads)"""
 import array, math, os, pathlib, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 RATE, HOLD, TAIL = 48000, 1.2, 20
 SOUNDS_ON = {"1.0C": {}, "3.87C": {124: "a low bell, still dying away", 149: "its delay is set to 99 % feedback: some .6 dB a second"},
-             "3.87C-6.0": {67: "a mark tree, still dying away"}}
+             "3.87C-6.0": {67: "a mark tree, still dying away"},
+             "3.87C-VX": {67: "a mark tree, still dying away"}}
 # program: why it does not fall silent
 
 
@@ -43,7 +44,7 @@ if __name__ == "__main__":
         del sys.argv[1:3]
     emu, roms, ram = (str(pathlib.Path(a).resolve()) for a in sys.argv[1:4])
     with ThreadPoolExecutor(max(1, (os.cpu_count() or 2) - 2)) as ex:
-        results = list(ex.map(play, map(int, sys.argv[4:]) if sys.argv[4:] else range(1, 200)))
+        results = list(ex.map(play, map(int, sys.argv[4:]) if sys.argv[4:] else [*range(1, 200), *(range(600, 1000) if version == "3.87C-VX" else [])]))
     for n, peak, end, bad in results:
         print(f"{n:3} peak {peak:.3f}, at the end {end:.6f}" + "".join(f"  FAIL {b}" for b in bad))
     failed = sum(bool(b) for *_, b in results)

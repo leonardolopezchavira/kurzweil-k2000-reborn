@@ -69,7 +69,7 @@ app needs no JUCE:
     python tests/check_k2emu.py build-msvc/Release/k2emu.exe roms k2.nv
     python tests/check_programs.py build-msvc/Release/k2emu.exe roms k2.nv
 
-The last two need a saved memory file, `k2.nv`, made below. The last one plays all 199 programs.
+The last two need a saved memory file, `k2.nv`, made below. The last one plays all 199 programs, or 599 with `--os 3.87C-VX`.
 
 The app's tests are `k2_app_tests.exe app_` in the `build-app` folder. `speed` instead of `app_` measures the plugin (a
 minute, on a quiet computer).
