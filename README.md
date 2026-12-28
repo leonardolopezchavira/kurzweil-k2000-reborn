@@ -2,7 +2,8 @@
 
 # K2000 Reborn
 
-An emulator of the Kurzweil K2000 synthesizer, as a standalone app and a VST3 for 64-bit Windows and Linux. It runs the
+An emulator of the Kurzweil K2000 synthesizer, as a standalone app and a VST3 for 64-bit Windows, Linux and
+macOS (Apple Silicon). It runs the
 K2000's original operating system and the original firmware of its effects unit, so the pages, the programs and the
 editing are those of the real machine.
 
@@ -23,8 +24,10 @@ editing are those of the real machine.
 
 1. Unpack the release.
    - **Standalone app**: start `K2000 Reborn` from the unpacked folder.
-   - **VST3**: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an administrator) or, on
-     Linux, to `~/.vst3`. Then let your DAW scan for plugins.
+   - **VST3**: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (needs an administrator), on
+     Linux to `~/.vst3`, or on macOS to `~/Library/Audio/Plug-Ins/VST3`. Then let your DAW scan for plugins.
+   - **macOS** blocks a downloaded copy, because it is not signed with an Apple developer ID; the
+     [guide](docs/guide.md#2-first-start) says how to allow it. A copy built on your own Mac just starts.
 2. Put your ROM files in one folder. Their names don't matter.
 3. Press **Settings**, then **Choose the ROM folder**. A message names what is missing. The very first start sets up the
    memory and takes some seconds.
@@ -35,7 +38,8 @@ K2000 saves to a disk goes straight into the image file, so keep copies of image
 
 ## Building
 
-You need CMake and a C++17 compiler: Visual Studio 2022 on Windows, GCC and Ninja on Linux. JUCE 8.0.16 is downloaded, or
+You need CMake and a C++17 compiler: Visual Studio 2022 on Windows, GCC and Ninja on Linux, Xcode or its
+command line tools on macOS (`xcode-select --install`). JUCE 8.0.16 is downloaded, or
 taken from `-DFETCHCONTENT_SOURCE_DIR_JUCE=<folder>`.
 
 The app and the VST3, on Windows:
@@ -47,7 +51,12 @@ On Linux use `-G Ninja -DCMAKE_BUILD_TYPE=Release` in place of `-G "Visual Studi
 SDK. Without it the Windows app has the Windows audio drivers only. Both programs are then in
 `build-app/app/K2000Reborn_artefacts/Release`.
 
-`tools/dist.ps1` (Windows) and `tools/dist.sh` (Linux) make the release archives.
+On macOS:
+
+    cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DK2_BUILD_APP=ON
+    cmake --build build-app --parallel
+
+`tools/dist.ps1` (Windows), `tools/dist.sh` (Linux) and `tools/dist-mac.sh` (macOS) make the release archives.
 
 ## Testing
 

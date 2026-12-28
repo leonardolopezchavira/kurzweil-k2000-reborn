@@ -84,8 +84,12 @@ constexpr size_t kMostSamples = k2::Machine::kSampleWords * 2;  // bytes
 
 juce::File settingsFolder() {
     const auto other = juce::SystemStats::getEnvironmentVariable("K2_SETTINGS_DIR", {});  // for the checks
-    return other.isNotEmpty() ? juce::File(other)
-                              : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("K2000 Reborn");
+    if (other.isNotEmpty()) return juce::File(other);
+    auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    folder = folder.getChildFile("Application Support");  // JUCE gives ~/Library
+#endif
+    return folder.getChildFile("K2000 Reborn");
 }
 
 juce::PropertiesFile::Options settingsOptions() {

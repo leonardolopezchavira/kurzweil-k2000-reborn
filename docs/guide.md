@@ -44,8 +44,13 @@ Unpack .zip files first.
 Press **Settings**, then **Choose the ROM folder**. A message names what is missing. The very first start sets up the
 memory and takes some seconds.
 
-The VST3: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (Linux: `~/.vst3`) and let your DAW
-scan for plugins. In the standalone app, choose your sound card and MIDI inputs with the **Options** button at the top.
+The VST3: copy the folder `K2000 Reborn.vst3` to `C:\Program Files\Common Files\VST3` (Linux: `~/.vst3`, macOS:
+`~/Library/Audio/Plug-Ins/VST3`) and let your DAW scan for plugins. In the standalone app, choose your sound card and MIDI inputs with the **Options** button at the top.
+
+On macOS a downloaded copy is blocked at first, because it is not signed with an Apple developer ID. To allow it, open
+Terminal, type `xattr -dr com.apple.quarantine ` with a space at the end, drag the unpacked folder onto the Terminal window
+and press Return. Do this before you copy the VST3. If macOS asks whether K2000 Reborn may read a folder, such as Documents,
+allow it: your ROM files or disks are there.
 
 ## 3. The panel
 
@@ -54,6 +59,7 @@ scan for plugins. In the standalone app, choose your sound card and MIDI inputs 
   PressForThunder! only rumbles when pressed. Your keyboard's aftertouch works too.
 - A right click presses a button together with its neighbour, as two fingers do on the real one: arrows, Chan/Bank, plus
   and minus, soft buttons 1+2, 3+4, 5+6. On a foot switch it holds the pedal.
+- On a Mac, Control and a click is a right click too.
 - The mouse wheel over the display or the big wheel turns the Alpha Wheel.
 - Drag a corner to change the size.
 
@@ -97,8 +103,8 @@ write-protected, or open in another program or another K2000 Reborn, is read onl
 
 - **DAW project**: the K2000's memory, your samples, the panel's controls, and the paths of the disks. If a disk has
   moved, a message names it, and the project remembers it.
-- **Standalone app**: the memory and samples in `%APPDATA%\K2000 Reborn` (Linux: `~/.config/K2000 Reborn`), every minute
-  and on closing.
+- **Standalone app**: the memory and samples in `%APPDATA%\K2000 Reborn` (Linux: `~/.config/K2000 Reborn`, macOS:
+  `~/Library/Application Support/K2000 Reborn`), every minute and on closing.
 
 ## 7. What differs from a real K2000
 
