@@ -1,4 +1,4 @@
-# Builds and tests on Apple Silicon. Tests that need ROMs skip themselves; the ROMs are never here.
+# Builds the Apple Silicon archive and tests. Tests that need ROMs skip themselves; the ROMs are never here.
 name: macOS
 on:
   push:
@@ -9,7 +9,8 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    # GitHub often has no free Apple Silicon Mac. An Intel one makes the same arm64 archive; the tests run the Intel half.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - name: Release archive
