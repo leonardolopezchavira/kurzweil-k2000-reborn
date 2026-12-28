@@ -9,6 +9,7 @@
 
 #include "Panel.h"
 #include "Processor.h"
+#include "app/rom_id.h"
 #include "check.h"
 #include "k2_firmware.h"
 #include "sample_file.h"
@@ -118,7 +119,7 @@ juce::File romsOf(const Folder& f, const juce::String& os) {
     const auto dir = f.dir.getChildFile("roms " + os);
     dir.createDirectory();
     for (const auto& r : juce::File(K2_ROM_DIR).findChildFiles(juce::File::findFiles, false))
-        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_") && !r.getFileName().startsWith("su6_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
+        if (k2::app::romNeeded(r.getFileNameWithoutExtension().toStdString(), os.toStdString()) || (os == "1.0C" && r.getFileName().startsWith("su_"))) r.copyFileTo(dir.getChildFile(r.getFileName()));
     return dir;
 }
 void useRoms(const Folder& f, const juce::File& dir) {
@@ -1261,7 +1262,7 @@ TEST(app_setup_6) {
     const auto six = f.dir.getChildFile("roms six");
     six.createDirectory();
     for (const auto& r : roms.findChildFiles(juce::File::findFiles, false))
-        if (!r.getFileName().startsWith("eng_") && !r.getFileName().startsWith("su_")) r.copyFileTo(six.getChildFile(r.getFileName()));
+        if (!r.getFileName().startsWith("eng_") && !r.getFileName().startsWith("su_") && !r.getFileName().startsWith("suvx")) r.copyFileTo(six.getChildFile(r.getFileName()));
     useRoms(f, roms);
     {
         K2Processor p(true);
@@ -1287,6 +1288,33 @@ TEST(app_setup_6) {
     six.getChildFile("su6_lo.bin").deleteFile();
     K2Processor p(false);
     CHECK(!p.setRomFolder(six, err) && err.contains("su6_lo (for OS v3.87C with setup ROM v6.0)"));
+}
+
+// The Orchestral and Contemporary sounds: their own choice, once the setup ROM and all eight chips are there.
+TEST(app_sound_rom_options) {
+    const juce::File roms(K2_ROM_DIR);
+    for (const char* name : {"eng387_hi", "su_hi", "suvx_hi", "suvx_lo", "orch1", "orch4", "cont1", "cont4", "fx"})
+        if (!roms.getChildFile(juce::String(name) + ".bin").existsAsFile()) return std::puts("  skip: no Orchestral and Contemporary ROMs"), void();
+    Folder f(false);
+    f.dir.getChildFile("factory-3.87C.nv").replaceWithData(savedRam387().data(), savedRam387().size());
+    juce::String err;
+    const auto dir = romsOf(f, "3.87C");
+    for (const char* name : {"suvx_hi", "suvx_lo", "orch1", "orch2", "orch3", "orch4", "cont1", "cont2", "cont4"})
+        roms.getChildFile(juce::String(name) + ".bin").copyFileTo(dir.getChildFile(juce::String(name) + ".bin"));
+    useRoms(f, dir);
+    K2Processor p(true);
+    p.prepareToPlay(48000, 480);
+    CHECK(p.os() == "3.87C" && !p.hasOs("3.87C-VX") && p.addForOther().contains("Orchestral and Contemporary sounds as well, add cont3."));
+    roms.getChildFile("cont3.bin").copyFileTo(dir.getChildFile("cont3.bin"));
+    p.setOs("3.87C-VX");
+    CHECK(waitUntil([&] { return p.os() == "3.87C-VX"; }, 300000) && p.message().isEmpty() && !p.addForOther().contains("cont"));
+    CHECK(chosen(p).find("Acoustic Piano") != std::string::npos);
+    play(p, 150, {{0, juce::MidiMessage::controllerEvent(1, 0, 9)}, {0, juce::MidiMessage::controllerEvent(1, 32, 9)}, {0, juce::MidiMessage::programChange(1, 8)}});
+    CHECK(chosen(p).find("Solo Flute") != std::string::npos);
+    p.setOs("3.87C");
+    CHECK(p.os() == "3.87C" && chosen(p).find("3rd World Order") != std::string::npos);
+    p.setOs("3.87C-VX");
+    CHECK(chosen(p).find("Solo Flute") != std::string::npos);
 }
 
 // While the memory for one version is made, the other one is asked for, and that needs its own.

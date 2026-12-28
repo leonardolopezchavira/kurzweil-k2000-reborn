@@ -17,7 +17,7 @@
 #include "Drives.h"
 #include "app/host_clock.h"
 
-inline constexpr const char* kOsVersions[] = {"3.87C", "3.87C-6.0", "1.0C"};  // the first one there is, unless told otherwise
+inline constexpr const char* kOsVersions[] = {"3.87C", "3.87C-6.0", "3.87C-VX", "1.0C"};  // the first one there is, unless told otherwise
 juce::String osText(const juce::String& os);  // for messages
 
 class K2Processor : public juce::AudioProcessor, private juce::Timer {

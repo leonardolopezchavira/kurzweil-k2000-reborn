@@ -176,12 +176,40 @@ TEST(machine_sample_ram) {
     CHECK_EQ(m->read16(0x800000), 0x4321);
     m->write16(0x800000, 0x1111);
     CHECK_EQ(m->read16(0x800000), 0x4321);
-    bank(6);  // an expansion ROM, not fitted
-    CHECK_EQ(m->read16(0x800000), 0xFFFF);
+    for (int b : {5, 6, 7}) {  // the expansion ROMs, not fitted
+        bank(b);
+        CHECK_EQ(m->read16(0x800000), 0xFFFF);
+    }
     CHECK_EQ(m->sampleWrites() - before, 4u);
     CHECK(m->setSamples({1, 2, 0}));
     CHECK(m->samples() == (std::vector<int16_t>{1, 2}));
     CHECK(!m->setSamples(std::vector<int16_t>((32u << 20) + 1)));
+}
+
+TEST(machine_sound_rom_options) {  // Orchestral and Contemporary: four chips of whole words, low byte first
+    std::string err;
+    k2::Roms r = blankRoms();
+    for (size_t i = 0; i < 4; ++i) {
+        r.blocks[1][i].resize(0x200000);
+        r.blocks[1][i][0] = uint8_t(0x10 + i);
+        r.blocks[1][i][1] = 0x7F;
+    }
+    auto m = k2::Machine::create(r, err);
+    CHECK(m != nullptr);
+    if (!m) return;
+    m->powerOn();
+    const auto bank = [&](int b) { m->write8(0x7E0001, uint8_t(0xF0 | b)); };
+    bank(7);
+    for (uint32_t i = 0; i < 4; ++i) CHECK_EQ(m->read16(0x800000 + i * 0x200000), 0x7F10u + i);
+    m->write16(0x800000, 0x1111);
+    CHECK_EQ(m->read16(0x800000), 0x7F10);
+    bank(6);  // Orchestral is not fitted
+    CHECK_EQ(m->read16(0x800000), 0xFFFF);
+    r.blocks[1][2].clear();  // a block is whole or not there
+    CHECK(!k2::Machine::create(r, err) && err.find("cont3.bin") != std::string::npos);
+    r.blocks[1] = {};
+    r.blocks[0][3].resize(0x200000);
+    CHECK(!k2::Machine::create(r, err) && err.find("orch4.bin") != std::string::npos);
 }
 
 TEST(machine_same_in_any_slices) {

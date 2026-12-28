@@ -6,7 +6,7 @@ namespace k2 {
 
 namespace {
 
-constexpr size_t kEngineHalf = 0x80000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000;
+constexpr size_t kEngineHalf = 0x80000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000, kBlockChip = 0x200000;
 constexpr size_t kRamSize = 0x40000;         // 256 KB, repeating within its block
 constexpr size_t kPramSize = 0xC0000;        // at $400000
 constexpr uint64_t kSerialByte = 5120;       // clocks per byte at 31,250 baud
@@ -26,6 +26,15 @@ std::vector<int16_t> words(const std::array<std::vector<uint8_t>, 8>& pcm) {
     v.reserve(4 * kPcm);
     for (size_t chip = 0; chip < 8; chip += 2)
         for (size_t i = 0; i < kPcm; ++i) v.push_back(int16_t(pcm[chip][i] << 8 | pcm[chip + 1][i]));
+    return v;
+}
+
+// The chips of a sound ROM option hold whole words, the low byte first, and follow each other.
+Calvin::Blocks blocks(const Roms& r) {
+    Calvin::Blocks v;
+    for (size_t n = 0; n < v.size(); ++n)
+        for (const auto& chip : r.blocks[n])
+            for (size_t i = 0; i < chip.size(); i += 2) v[n].push_back(int16_t(chip[i] | chip[i + 1] << 8));
     return v;
 }
 
@@ -59,6 +68,13 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
                   ", expected " + std::to_string(f.size) + " bytes";
             return nullptr;
         }
+    for (size_t n = 0; n < r.blocks.size(); ++n)
+        for (size_t i = 0; i < 4; ++i)
+            if (r.blocks[n][i].size() != (r.blocks[n][0].empty() ? 0 : kBlockChip)) {
+                err = (n ? "cont" : "orch") + std::to_string(i + 1) + ".bin: " + std::to_string(r.blocks[n][i].size()) + " bytes, expected " +
+                      std::to_string(kBlockChip) + " bytes, or none of the four";
+                return nullptr;
+            }
     Samples samples(static_cast<int16_t*>(std::calloc(kSampleWords, 2)));  // the pages come when they are used
     if (!samples) {
         err = "not enough memory";
@@ -68,7 +84,7 @@ std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
 }
 
 Machine::Machine(const Roms& r, Samples samples)
-    : samples_(std::move(samples)), lcd(fontArray(r.font)), calvin(words(r.pcm), samples_.get(), kSampleWords), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
+    : samples_(std::move(samples)), lcd(fontArray(r.font)), calvin(words(r.pcm), samples_.get(), kSampleWords, blocks(r)), fx(r.fx), cpu(*this), engine_(interleave(r.engHi, r.engLo)),
       setup_(interleave(r.setupHi, r.setupLo)), ram_(kRamSize), pram_(kPramSize), midi_(kMidiQueue) {}
 
 void Machine::powerOn() {
@@ -259,12 +275,14 @@ uint16_t Machine::access(uint32_t addr, int size, bool write, uint16_t v) {
     return result;
 }
 
-// 4M words of sample memory at $800000. Banks 8 to 15 are the RAM; 4 to 7 are ROM, of which only the first block is fitted.
+// 4M words of sample memory at $800000. Banks 8 to 15 are the RAM; 4 is the sample ROM, 6 and 7 are the
+// Orchestral and Contemporary blocks: that is how the OS turns the chip's addresses into banks (code $8024 of v3.87C).
 bool Machine::sampleMemory(uint32_t addr, int size, bool write, uint16_t& v) {
     const uint32_t at = uint32_t(latch_ & 7) << 22 | (addr & 0x7FFFFF) >> 1;
     if (!(latch_ & 8)) {
-        if ((latch_ & 7) != 4) return false;
-        if (!write) v = calvin.rom(at & 0x3FFFFF);
+        const int bank = latch_ & 7;
+        if (bank != 4 && (bank < 6 || calvin.block(size_t(bank - 6)).empty())) return false;
+        if (!write) v = bank == 4 ? calvin.rom(at & 0x3FFFFF) : uint16_t(calvin.block(size_t(bank - 6))[at & 0x3FFFFF]);
     } else if (!write) {
         v = uint16_t(samples_[at]);
     } else {

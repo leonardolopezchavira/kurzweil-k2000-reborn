@@ -25,6 +25,8 @@ struct Roms {
     std::vector<uint8_t> engHi, engLo, setupHi, setupLo, font;
     std::array<std::vector<uint8_t>, 8> pcm;  // sample ROMs: 1 high, 1 low, 2 high, ... 4 low
     std::vector<uint8_t> fx;                  // the effects unit's firmware
+    // The sound ROM options, four chips each, or empty: not fitted. Orchestral ("ROM 1"), Contemporary ("ROM 2").
+    std::array<std::array<std::vector<uint8_t>, 4>, 2> blocks = {};
 };
 
 struct BusEvent {

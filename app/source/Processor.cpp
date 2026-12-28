@@ -29,7 +29,7 @@ std::map<juce::String, Bytes> findRoms(const juce::File& folder) {
         files.addArray(below.findChildFiles(juce::File::findFiles, false));
     for (const auto& f : files) {
         const auto size = f.getSize();
-        if (size > 0x100000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
+        if (size > 0x200000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
         Bytes data = load(f);
         const char* name = k2::app::romName(data);
         while (!name && k2::app::halveDump(data)) name = k2::app::romName(data);
@@ -46,16 +46,27 @@ juce::StringArray missingFor(const std::map<juce::String, Bytes>& found, const j
     return missing;
 }
 
-// Which v3.87C to name when files are missing: the one with setup ROM v6.0 only when that ROM is there and v12 isn't.
+const char* const kOldOs = kOsVersions[3];  // the others are all v3.87C, each with other factory sounds
+const char* const kVxOs = kOsVersions[2];
+
+// Any file of the Orchestral and Contemporary sounds that nothing else needs.
+bool someOfVx(const std::map<juce::String, Bytes>& found) {
+    return std::any_of(found.begin(), found.end(), [](const auto& f) {
+        return k2::app::romNeeded(f.first.toStdString(), kVxOs) && !k2::app::romNeeded(f.first.toStdString(), kOsVersions[0]);
+    });
+}
+
+// Which v3.87C to name when files are missing: one with another setup ROM only when that is there and v12 isn't.
 const char* newerOs(const std::map<juce::String, Bytes>& found) {
     const bool v12 = found.count("su_hi") && found.count("su_lo"), v6 = found.count("su6_hi") || found.count("su6_lo");
-    return kOsVersions[v6 && !v12 ? 1 : 0];
+    const bool vx = found.count("suvx_hi") || found.count("suvx_lo");
+    return kOsVersions[v12 ? 0 : v6 ? 1 : vx ? 2 : 0];
 }
 
 // What both OS versions need, and what each needs of its own.
 juce::String missingText(const std::map<juce::String, Bytes>& found) {
     const char* const newer = newerOs(found);
-    const auto a = missingFor(found, newer), b = missingFor(found, kOsVersions[2]);
+    const auto a = missingFor(found, newer), b = missingFor(found, kOldOs);
     juce::StringArray both, onlyA, onlyB;
     for (const auto& n : a) (b.contains(n) ? both : onlyA).add(n);
     for (const auto& n : b)
@@ -63,7 +74,7 @@ juce::String missingText(const std::map<juce::String, Bytes>& found) {
     juce::StringArray text;
     if (!both.isEmpty()) text.add(both.joinIntoString(", "));
     if (!onlyA.isEmpty() && !onlyB.isEmpty())
-        text.add(onlyA.joinIntoString(", ") + " (for OS v" + osText(newer) + ") or " + onlyB.joinIntoString(", ") + " (for OS v" + kOsVersions[2] + ")");
+        text.add(onlyA.joinIntoString(", ") + " (for OS v" + osText(newer) + ") or " + onlyB.joinIntoString(", ") + " (for OS v" + kOldOs + ")");
     return text.joinIntoString("; and ");
 }
 
@@ -131,7 +142,9 @@ constexpr int kMidiBuffer = 1 << 17;  // bytes set aside, so that a block's MIDI
 
 }  // namespace
 
-juce::String osText(const juce::String& os) { return os == kOsVersions[1] ? "3.87C with setup ROM v6.0" : os; }
+juce::String osText(const juce::String& os) {
+    return os == kOsVersions[1] ? "3.87C with setup ROM v6.0" : os == kVxOs ? "3.87C with the Orchestral and Contemporary sounds" : os;
+}
 
 juce::AudioProcessor::BusesProperties K2Processor::buses() {
     auto b = BusesProperties().withOutput("Mix", juce::AudioChannelSet::stereo(), true);
@@ -202,9 +215,9 @@ void K2Processor::look(const Found& found) {
     for (const char* os : kOsVersions) {
         if (missingFor(found, os).isEmpty()) there_.add(os);
     }
-    const bool newer = there_.contains(kOsVersions[0]) || there_.contains(kOsVersions[1]);  // its other setup ROM is no other OS
-    for (const char* os : {newerOs(found), kOsVersions[2]})
-        if (!there_.contains(os) && (os == kOsVersions[2] || !newer))
+    const bool newer = there_.size() > (there_.contains(kOldOs) ? 1 : 0);  // its other setup ROMs are no other OS
+    for (const char* os : {newerOs(found), kOldOs, kVxOs})  // the last one that applies
+        if (!there_.contains(os) && (os == kOldOs || (os == kVxOs ? someOfVx(found) : !newer)))
             addForOther_ = "To use OS v" + osText(os) + " as well, add " + missingFor(found, os).joinIntoString(", ") + ".";
     if (there_.isEmpty()) addForOther_ = {};
 }

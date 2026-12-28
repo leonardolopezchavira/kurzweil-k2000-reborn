@@ -1,4 +1,4 @@
-"""Collect the 18 ROM files the emulator knows (OS v1.0C and v3.87C): python get_roms.py <research roms folder> [out folder]"""
+"""Collect the ROM files the emulator knows (OS v1.0C and v3.87C; the sound ROM options if they are there): python get_roms.py <research roms folder> [out folder]"""
 import hashlib, pathlib, sys, zipfile
 
 src = pathlib.Path(sys.argv[1])
@@ -60,6 +60,12 @@ if len(font) != 1024:
 
 files = {"eng_hi": eng_hi, "eng_lo": eng_lo, "eng387_hi": eng387_hi, "eng387_lo": eng387_lo, "su_hi": su_hi, "su_lo": su_lo, "su6_hi": su6_hi, "su6_lo": su6_lo, "lcd_font": font, "fx": fx}
 files.update({f"pcm{c}": sample_rom(c) for c in ("1h", "1l", "2h", "2l", "3h", "3l", "4h", "4l")})
+vx = src / "Kurzweil K2VX Setup V5.zip"
+if vx.is_file():  # the Orchestral and Contemporary sound ROMs and the setup ROM for them
+    files["suvx_hi"], files["suvx_lo"] = unzip(vx.name, "K2VX SETUP HI V 5.00 676D.BIN", "K2VX SETUP LO V 5.00 5E13.BIN")
+    check("setup ROM K2VX v5", interleave(files["suvx_hi"], files["suvx_lo"]), "4480e0b6")
+    for block, name in (1, "orch"), (2, "cont"):
+        files.update({f"{name}{i}": one(f"k2000/k2xxrom{block}-{i}_*") for i in range(1, 5)})
 out.mkdir(parents=True, exist_ok=True)
 for name, data in files.items():
     (out / f"{name}.bin").write_bytes(data)

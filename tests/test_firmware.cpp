@@ -212,6 +212,38 @@ TEST(fw387_setup_6) {  // the factory programs of setup ROM v6.0
     CHECK(m->lcd.line(4).find("  2 Stage Piano") != std::string::npos);
 }
 
+TEST(fw387_sound_rom_options) {  // setup ROM K2VX v5: its programs 600 to 999 play the Orchestral and Contemporary ROMs
+    k2::Roms roms = loadRoms(K2_ROM_DIR, "3.87C-VX");
+    if (roms.setupHi.empty() || roms.blocks[0][0].empty() || roms.blocks[1][0].empty()) return std::puts("  skip: no Orchestral and Contemporary ROMs"), void();
+    auto m = firmwareMachine("3.87C-VX");
+    if (!m) return;
+    CHECK(hardReset(*m));
+    CHECK(m->lcd.line(3).find("  1 Acoustic Piano") != std::string::npos);
+    const auto peak = [](k2::Machine& on, uint8_t bank, uint8_t program) {
+        const uint8_t bytes[] = {0xB0, 0, bank, 0xB0, 32, bank, 0xC0, program, 0x90, 69, 100};
+        on.midi(bytes, 8);
+        on.run(500 * kMs);
+        on.midi(bytes + 8, 3);
+        std::vector<double> out(24000 * 8);
+        on.render(reinterpret_cast<double(*)[8]>(out.data()), 24000);
+        double top = 0;
+        for (double v : out) top = std::max(top, std::fabs(v));
+        return top;
+    };
+    const auto ram = m->ram();
+    CHECK(peak(*m, 9, 10) > .01);  // Solo Oboe, of Orchestral
+    CHECK(m->lcd.line(3).find("910 Solo Oboe") != std::string::npos);
+    CHECK(peak(*m, 8, 35) > .01);  // Soprano Sax, of Contemporary
+    roms.blocks = {};
+    std::string err;
+    m = k2::Machine::create(roms, err);  // the same without them
+    CHECK(m && m->setRam(ram));
+    if (!m) return;
+    m->powerOn();
+    m->run(4000 * kMs);
+    CHECK(peak(*m, 9, 10) < 1e-4 && peak(*m, 8, 35) < 1e-4);
+}
+
 TEST(fw387_options) {
     auto m = running("3.87C");
     if (!m) return;
