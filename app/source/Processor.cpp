@@ -31,7 +31,9 @@ std::map<juce::String, Bytes> findRoms(const juce::File& folder) {
         const auto size = f.getSize();
         if (size > 0x100000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
         Bytes data = load(f);
-        if (const char* name = k2::app::romName(data)) found.emplace(name, std::move(data));
+        const char* name = k2::app::romName(data);
+        while (!name && k2::app::halveDump(data)) name = k2::app::romName(data);
+        if (name) found.emplace(name, std::move(data));
         if (found.size() == std::size(k2::app::kRomNames)) break;
     }
     return found;

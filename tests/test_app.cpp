@@ -452,6 +452,16 @@ TEST(rom_id_387) {
     CHECK(!k2::app::romSlot(roms, "eng_hi", "3.87C") && !k2::app::romSlot(roms, "eng387_hi"));
 }
 
+TEST(rom_dump_of_a_larger_chip) {
+    const Bytes rom = {1, 2, 3, 0xFF};
+    Bytes dump(8, 0xFF);  // empty, then the ROM twice
+    for (int i = 0; i < 2; ++i) dump.insert(dump.end(), rom.begin(), rom.end());
+    CHECK(k2::app::halveDump(dump) && k2::app::halveDump(dump) && dump == rom);
+    CHECK(!k2::app::halveDump(dump) && dump == rom);
+    Bytes none, one = {0xFF};
+    CHECK(!k2::app::halveDump(none) && !k2::app::halveDump(one));
+}
+
 TEST(host_clock_late_in_a_long_song) {  // the position message ends at 4096 quarter notes, the clock does not
     for (double ppq : {4095., 4096., 4800., 14400.}) {
         k2::app::HostClock clock;

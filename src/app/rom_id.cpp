@@ -1,5 +1,7 @@
 #include "app/rom_id.h"
 
+#include <algorithm>
+
 namespace k2::app {
 
 const char* romName(const std::vector<uint8_t>& file) {
@@ -35,6 +37,14 @@ const char* romName(const std::vector<uint8_t>& file) {
         if (h == k.hash) return k.name;
     }
     return nullptr;
+}
+
+bool halveDump(std::vector<uint8_t>& dump) {
+    const auto middle = dump.begin() + std::ptrdiff_t(dump.size() / 2);
+    if (dump.size() < 2 || dump.size() % 2) return false;
+    if (!std::equal(dump.begin(), middle, middle) && !std::all_of(dump.begin(), middle, [](uint8_t b) { return b == 0xFF; })) return false;
+    dump.erase(dump.begin(), middle);
+    return true;
 }
 
 std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {

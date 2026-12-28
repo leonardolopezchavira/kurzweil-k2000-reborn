@@ -37,6 +37,9 @@ One OS version is enough; with both you can switch:
 
 Other versions of these ROMs, such as v3.54 or the "J" ones, are not recognized.
 
+A dump that was read as a larger chip, and so holds the ROM several times or behind empty space, works too. The setup ROM
+v1.30 is the same as v12.
+
 Unpack .zip files first.
 
 ## 2. First start
