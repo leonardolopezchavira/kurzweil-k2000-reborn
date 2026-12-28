@@ -16,7 +16,7 @@
 - No allocation, locks or file access of ours on the audio thread. No JUCE, OS calls or file access under `src/`.
 - With no disk activity the sound is identical at any block size, and on MSVC and GCC at 48 kHz.
 - No ROMs, manuals, recordings, sound files or ROM-derived listings in git or in the release. Hashes are allowed.
-- The TS Reborn folder (`C:\Users\abart\Desktop\Ensoniq TS`) is read only. MAME code is never copied.
+- The TS Reborn folder is read only. MAME code is never copied.
 - No warnings with `/W4` and `-Wall -Wextra`. At most 25 % of one core of the Ryzen 5 5600X with 24 voices and effects.
 - Fixed for good: product name, company, plugin codes, bundle ID and the eight parameter IDs of stage 4. **Projects and memory saved by stage 4 must open unchanged.**
 - A disk image is never changed unless the OS writes to it, and never when it is marked read only.

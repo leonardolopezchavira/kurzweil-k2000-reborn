@@ -14,8 +14,8 @@ example when it says what is missing. The last column is a name such dumps often
 |---|---|---|---|
 | `eng387_hi` | Engine ROM, OS v3.87C, high half | 512 KB | `Kurzweil-Engine-387C-HI.dat` |
 | `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
-| `su_hi` | Setup ROM v12, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89…u5` |
-| `su_lo` | Setup ROM v12, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52…u2` |
+| `su_hi` | Setup ROM, high half (v1.2TS 128 KB, v1.0 256 KB or K2VX v5.00 512 KB) | 128–512 KB | `k2j-k2rj_su_hi__v12ts_5e89….u5`, `ROM 1 - SETUP HI - 241A V1.0.bin`, `K2VX SETUP HI V 5.00 676D.BIN` |
+| `su_lo` | Setup ROM, low half | 128–512 KB | `k2j-k2rj_su_lo__v12ts_2f52….u2`, `ROM 1 - SETUP LO - 6989 V1.0.bin`, `K2VX SETUP LO V 5.00 5E13.BIN` |
 | `eng_hi` | Engine ROM, OS v1.0C, high half | 512 KB | `V1.0_HI.BIN` |
 | `eng_lo` | Engine ROM, OS v1.0C, low half | 512 KB | `V1.0_LO.BIN` |
 | `lcd_font` | The display's font | 1 KB | `lm24014w_0101.bin` |
@@ -28,12 +28,24 @@ example when it says what is missing. The last column is a name such dumps often
 | `pcm3l` | Sample ROM 3, low half | 1 MB | `k2m3l_3cde__830111-01…u46` |
 | `pcm4h` | Sample ROM 4, high half | 1 MB | `k2m4h_3f2d__830112-01…u42` |
 | `pcm4l` | Sample ROM 4, low half | 1 MB | `k2m4l_2e6d__830113-01…u47` |
+| `rm1_1`–`rm1_4` | Optional RM-1 Orchestral expansion, four 16-bit ROM chips | 2 MB each | `k2xxrom1-1__830114-01n…u1` through `k2xxrom1-4__830117-01n…u4` |
+| `rm2_1`–`rm2_4` | Optional RM-2 Contemporary expansion, four 16-bit ROM chips | 2 MB each | `k2xxrom2-1__830146-01n…u1` through `k2xxrom2-4__830134-01n…u4` |
+
+The RM-1 and RM-2 chips are optional. Install all four chips of a module; a partial module is rejected. Without the expansion chips the base 1–199 programs work normally. If a Setup ROM lists programs for a module that is not fitted (for example K2VX v5.00 without RM-1/RM-2), those program numbers still appear, but layers that use the missing module are silent while layers using the base PCM still play. Use v1.2TS for a base-only installation (see below). The chips are recognized by content, not filename. The OS addresses the base PCM ROM in sample slot 0, RM-1 Orchestral in slot 4 and RM-2 Contemporary in slot 5; the OS's bank switch maps these to sample-memory banks 4, 6 and 7 (v1.0C knows the base ROM and slot 4 as bank 6; v3.87C adds slot 5 as bank 7). Each expansion chip is a 16-bit word-mode ROM whose dump holds little-endian words (low byte first).
+
+The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM (`su_hi`/`su_lo`), and the K2000 needs the Setup ROM version that matches the installed ROM blocks. Three Setup ROM versions are recognized; each half must come from the same version:
+
+- **v1.2TS** (128 KB each): the base 199 programs only. With it the OS never reads the expansion chips and the program list stays at 1–199.
+- **v1.0** (256 KB each, often named `ROM 1 - SETUP HI/LO`): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
+- **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
+
+If the folder has more than one complete pair, the largest is used: K2VX v5.00 over v1.0, and v1.0 over v1.2TS. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
 - **v3.87C** needs `eng387_hi`, `eng387_lo`, `su_hi` and `su_lo`;
 - **v1.0C** needs `eng_hi` and `eng_lo`;
-- **both** need the font, the effects ROM and the eight sample ROMs.
+- **both** need the font, the effects ROM and the eight base sample ROMs. RM-1 Orchestral and RM-2 Contemporary are optional expansions.
 
 Other versions of these ROMs, such as v3.54 or the "J" ones, are not recognized.
 

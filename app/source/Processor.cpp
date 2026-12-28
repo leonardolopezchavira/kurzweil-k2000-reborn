@@ -1,5 +1,7 @@
 #include "Processor.h"
 
+#include <cstring>
+
 #include "Panel.h"
 #include "app/rom_id.h"
 
@@ -23,17 +25,30 @@ bool save(const juce::File& file, const Bytes& data) {  // whole or not at all
 // Every file in the folder and one level below, whatever its name.
 std::map<juce::String, Bytes> findRoms(const juce::File& folder) {
     std::map<juce::String, Bytes> found;
+    std::map<juce::int64, Bytes> setupHi, setupLo;  // by size: the largest complete Setup ROM pair wins
     if (!folder.isDirectory()) return found;
     auto files = folder.findChildFiles(juce::File::findFiles, false);
     for (const auto& below : folder.findChildFiles(juce::File::findDirectories, false))
         files.addArray(below.findChildFiles(juce::File::findFiles, false));
     for (const auto& f : files) {
         const auto size = f.getSize();
-        if (size > 0x100000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
+        if (size > 0x200000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
         Bytes data = load(f);
-        if (const char* name = k2::app::romName(data)) found.emplace(name, std::move(data));
-        if (found.size() == std::size(k2::app::kRomNames)) break;
+        const char* name = k2::app::romName(data);
+        if (!name) continue;
+        if (!std::strcmp(name, "su_hi")) setupHi.emplace(size, std::move(data));
+        else if (!std::strcmp(name, "su_lo")) setupLo.emplace(size, std::move(data));
+        else found.emplace(name, std::move(data));
     }
+    juce::int64 pick = -1;
+    for (const auto& [size, data] : setupHi)
+        if (setupLo.count(size) && size > pick) pick = size;
+    if (pick < 0) {  // no complete pair: take the largest half, so the message names the missing one
+        if (!setupHi.empty()) pick = setupHi.rbegin()->first;
+        if (!setupLo.empty()) pick = std::max(pick, setupLo.rbegin()->first);
+    }
+    if (auto it = setupHi.find(pick); it != setupHi.end()) found.emplace("su_hi", std::move(it->second));
+    if (auto it = setupLo.find(pick); it != setupLo.end()) found.emplace("su_lo", std::move(it->second));
     return found;
 }
 
