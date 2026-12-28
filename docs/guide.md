@@ -66,7 +66,8 @@ scan for plugins. In the standalone app, choose your sound card and MIDI inputs 
   PressForThunder! only rumbles when pressed. Your keyboard's aftertouch works too.
 - A right click presses a button together with its neighbour, as two fingers do on the real one: arrows, Chan/Bank, plus
   and minus, soft buttons 1+2, 3+4, 5+6. On a foot switch it holds the pedal.
-- The mouse wheel over the display or the big wheel turns the Alpha Wheel.
+- The mouse wheel over the display or the big wheel turns the Alpha Wheel: down for the next program, up for the one before.
+- **Keyboard** hides the keys, sliders, wheels and pedals, and shows them again. The drives stay, under the buttons.
 - Drag a corner to change the size.
 
 **Settings** has two more choices:

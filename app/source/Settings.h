@@ -13,6 +13,8 @@ public:
     explicit SettingsPage(K2Processor&);
     ~SettingsPage() override;
     void open();
+    std::function<void()> onVisibility;
+    void visibilityChanged() override { if (onVisibility) onVisibility(); }
     void paint(juce::Graphics&) override;
     void resized() override;
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override {}  // else the panel below gets it

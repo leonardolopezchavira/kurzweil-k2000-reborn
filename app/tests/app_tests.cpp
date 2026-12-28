@@ -864,7 +864,11 @@ TEST(app_panel_controls) {
     notch.deltaY = -.47f;
     panel.mouseWheelMove(m.event(Panel::display().getCentre(), false), notch);
     panel.mouseWheelMove(m.event(middle("enter"), false), notch);
-    CHECK(m.take() == (Sent{{1, 0, 1}, {1, 0, -1}}));
+    CHECK(m.take() == (Sent{{1, 0, -1}, {1, 0, 1}}));  // up goes back, as in any list
+    notch.isSmooth = true;
+    notch.deltaY = -.1f;
+    panel.mouseWheelMove(m.event(centre, false), notch);
+    CHECK(m.take() == (Sent{{1, 0, 1}}));
     int clicks = 0;
     m.down(centre.getPointOnCircumference(30, 3));  // over the point where angles jump
     for (int i = 1; i <= 36; ++i) {
@@ -1112,6 +1116,50 @@ TEST(app_panel_messages) {
     m.down(middle("settings"));
     m.up();
     CHECK(panel.settingsPage().isVisible());
+}
+
+TEST(app_panel_without_keyboard) {  // like the rack module: the drives move up under the buttons
+    Folder f(false);
+    K2Processor p(false);
+    {
+        Panel panel(p);
+        Mouse m(panel);
+        const auto whole = painted(panel);
+        const auto press = [&](const char* id) { m.down(middle(id)); m.up(); };
+        press("hideKeyboard");
+        CHECK(panel.getWidth() == 1200 && panel.getHeight() == 348);
+        const auto image = painted(panel);
+        int wrong = 0;
+        const auto differs = [&](int x, int y, int from) {  // more than by the rounding of an edge
+            return std::abs(image.getPixelAt(x, y).getBrightness() - whole.getPixelAt(x, from).getBrightness()) > .01f;
+        };
+        for (int x = 0; x < 1200; ++x) {
+            for (int y = 0; y < 309; ++y) wrong += differs(x, y, y);
+            if (x > 340)
+                for (int y = 314; y < 348; ++y) wrong += differs(x, y, y + 212);
+        }
+        CHECK_EQ(wrong, 0);
+        m.take();
+        m.down({350, 344});  // where a key was
+        m.up();
+        CHECK(m.take().empty());
+        press("enter");
+        CHECK_EQ(m.take().size(), size_t(2));
+        const auto slot = middle("scsi0");
+        panel.filesDropped({write(f, "disk.img", std::vector<uint8_t>(1 << 20)).getFullPathName()}, int(slot.x), int(slot.y) - 212);
+        CHECK(p.drives().text(k2::Drive::Scsi0).isNotEmpty());
+        press("settings");  // needs the whole height
+        CHECK_EQ(panel.getHeight(), 560);
+        panel.settingsPage().setVisible(false);
+        CHECK_EQ(panel.getHeight(), 348);
+        panel.setSize(900, 261);
+    }
+    Panel again(p);
+    CHECK(again.getWidth() == 900 && again.getHeight() == 261);
+    Mouse m(again);
+    m.down(middle("hideKeyboard"));
+    m.up();
+    CHECK(again.getWidth() == 900 && again.getHeight() == 420);
 }
 
 TEST(app_panel_remembers_its_size) {
