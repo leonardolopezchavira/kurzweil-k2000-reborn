@@ -59,6 +59,24 @@ TEST(machine_setup_rom) {
         CHECK(read32(*m, a) == 0x53524F4Du && read32(*m, a + 0x3FFFC) == last);
 }
 
+TEST(machine_setup_rom_sizes) {  // 128, 256 or 512 KB a chip, repeating through the block; both of one size
+    std::string err;
+    for (size_t half : {0x20000u, 0x40000u, 0x80000u}) {
+        auto r = blankRoms();
+        r.setupHi.assign(half, 0x11);
+        r.setupLo.assign(half, 0x22);
+        r.setupLo.back() = 0x33;
+        auto m = k2::Machine::create(r, err);
+        CHECK(m != nullptr);
+        if (!m) continue;
+        m->powerOn();
+        for (uint32_t a = 0x200000; a < 0x300000; a += uint32_t(2 * half))
+            CHECK(m->read16(a) == 0x1122 && m->read16(a + uint32_t(2 * half) - 2) == 0x1133);
+        r.setupLo.resize(half / 2);
+        CHECK(!k2::Machine::create(r, err));
+    }
+}
+
 TEST(machine_devices) {
     std::string err;
     auto m = k2::Machine::create(blankRoms(), err);

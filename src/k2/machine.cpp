@@ -6,7 +6,7 @@ namespace k2 {
 
 namespace {
 
-constexpr size_t kEngineHalf = 0x80000, kSetupHalf = 0x20000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000;
+constexpr size_t kEngineHalf = 0x80000, kFont = 1024, kPcm = 0x100000, kFx = 0x10000;
 constexpr size_t kRamSize = 0x40000;         // 256 KB, repeating within its block
 constexpr size_t kPramSize = 0xC0000;        // at $400000
 constexpr uint64_t kSerialByte = 5120;       // clocks per byte at 31,250 baud
@@ -44,9 +44,11 @@ bool knownFxRom(const Roms& roms) {
 }
 
 std::unique_ptr<Machine> Machine::create(const Roms& r, std::string& err) {
+    // The setup ROMs' sockets take chips of 128 KB (v12), 256 KB (v6.0) or 512 KB; the pair repeats through $200000-$2FFFFF.
+    const size_t setupHalf = r.setupHi.size() == 0x40000 || r.setupHi.size() == 0x80000 ? r.setupHi.size() : 0x20000;
     const struct { const char* name; const std::vector<uint8_t>& data; size_t size; } files[] = {
         {"eng_hi.bin", r.engHi, kEngineHalf}, {"eng_lo.bin", r.engLo, kEngineHalf},
-        {"su_hi.bin", r.setupHi, kSetupHalf}, {"su_lo.bin", r.setupLo, kSetupHalf},
+        {"su_hi.bin", r.setupHi, setupHalf}, {"su_lo.bin", r.setupLo, setupHalf},
         {"lcd_font.bin", r.font, kFont},
         {"pcm1h.bin", r.pcm[0], kPcm}, {"pcm1l.bin", r.pcm[1], kPcm}, {"pcm2h.bin", r.pcm[2], kPcm},
         {"pcm2l.bin", r.pcm[3], kPcm}, {"pcm3h.bin", r.pcm[4], kPcm}, {"pcm3l.bin", r.pcm[5], kPcm},
@@ -221,7 +223,7 @@ uint8_t* Machine::memory(uint32_t addr, bool write) {
         if (block1 != swapped) return &ram_[addr & (kRamSize - 1)];
         return write ? nullptr : &engine_[addr & 0xFFFFF];
     }
-    if (addr < 0x300000) return write ? nullptr : &setup_[addr & (2 * kSetupHalf - 1)];
+    if (addr < 0x300000) return write ? nullptr : &setup_[addr & (setup_.size() - 1)];
     if (addr - 0x400000 < kPramSize && addr - io_.base() >= 0x400) return &pram_[addr - 0x400000];
     return nullptr;
 }

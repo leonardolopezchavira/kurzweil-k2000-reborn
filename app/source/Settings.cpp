@@ -23,7 +23,7 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
     close_.onClick = [this] { setVisible(false); };
     for (size_t i = 0; i < os_.size(); ++i) {
         addAndMakeVisible(os_[i]);
-        os_[i].setButtonText(juce::String("OS v") + kOsVersions[i]);
+        os_[i].setButtonText(i == 1 ? juce::String("v3.87C, setup 6.0") : juce::String("OS v") + kOsVersions[i]);
         os_[i].setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3f74b5));
         os_[i].onClick = [this, i] {
             processor_.setOs(kOsVersions[i]);
@@ -93,7 +93,7 @@ void SettingsPage::chooseFolder() {
 
 void SettingsPage::resized() {
     folder_.setBounds(80, 100, 220, 32);
-    for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(80 + 115 * int(i), 210, 105, 32);
+    for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(std::array{80, 175, 325}[i], 210, std::array{85, 140, 85}[i], 32);
     for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setBounds(740 + 95 * int(i), 210, 85, 32);
     for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setBounds(740 + 95 * int(i), 255, 85, 32);
     restart_.setBounds(80, 255, 220, 32);
@@ -114,7 +114,7 @@ void SettingsPage::paint(juce::Graphics& g) {
     line(folder == juce::File() ? "None chosen yet. The files of one OS version are enough, v3.87C or v1.0C; their names don't matter." : folder.getFullPathName(), 80, 142, 15, 0xfff2eddc);
     if (error_.isNotEmpty()) line(error_, 80, 170, 15, 0xffffc060);
     else line(processor_.addForOther(), 80, 170, 15, 0xfff2eddc);
-    line("Each version has its own memory.", 320, 219, 15, 0xfff2eddc);
+    line("Each has its own memory.", 425, 219, 15, 0xfff2eddc);
     line("Power off and on. The memory stays.", 320, 264, 15, 0xfff2eddc);
     line("Back to the factory's memory.", 320, 309, 15, 0xfff2eddc);
     line("Display", 640, 219, 15, 0xfff2eddc);

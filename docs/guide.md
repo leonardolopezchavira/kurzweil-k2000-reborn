@@ -16,6 +16,8 @@ example when it says what is missing. The last column is a name such dumps often
 | `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
 | `su_hi` | Setup ROM v12, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89…u5` |
 | `su_lo` | Setup ROM v12, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52…u2` |
+| `su6_hi` | Setup ROM v6.0, high half | 256 KB | `K2VPhi,v,6,0.BIN` |
+| `su6_lo` | Setup ROM v6.0, low half | 256 KB | `K2VPlo,v,6,0.BIN` |
 | `eng_hi` | Engine ROM, OS v1.0C, high half | 512 KB | `V1.0_HI.BIN` |
 | `eng_lo` | Engine ROM, OS v1.0C, low half | 512 KB | `V1.0_LO.BIN` |
 | `lcd_font` | The display's font | 1 KB | `lm24014w_0101.bin` |
@@ -31,7 +33,8 @@ example when it says what is missing. The last column is a name such dumps often
 
 One OS version is enough; with both you can switch:
 
-- **v3.87C** needs `eng387_hi`, `eng387_lo`, `su_hi` and `su_lo`;
+- **v3.87C** needs `eng387_hi`, `eng387_lo` and one pair of setup ROMs, which hold the factory sounds: `su_hi` and `su_lo` (the
+  first program is 3rd World Order) or `su6_hi` and `su6_lo` (Acoustic Piano);
 - **v1.0C** needs `eng_hi` and `eng_lo`;
 - **both** need the font, the effects ROM and the eight sample ROMs.
 
@@ -76,6 +79,9 @@ allow it: your ROM files or disks are there.
 The volume starts at 80 %. The outputs A to D always carry the K2000's own level.
 
 ## 4. OS versions
+
+With both pairs of setup ROMs in the folder, v3.87C appears in Settings twice: "OS v3.87C" has the sounds of setup ROM v12,
+"v3.87C, setup 6.0" those of v6.0. They count as two versions here.
 
 One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. With both there it starts with v3.87C, and
 Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own

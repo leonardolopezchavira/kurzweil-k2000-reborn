@@ -3,6 +3,9 @@
 ## Unreleased
 
 - macOS 11 or later on Apple Silicon: the standalone app and the VST3.
+- The factory sounds of setup ROM v6.0 (Acoustic Piano, Stage Piano, ...) with OS v3.87C. With both setup ROMs in the
+  folder, Settings switches between them; each has its own memory.
+- Samples played backwards from above their end sound; a few keys of three drum programs of setup ROM v6.0 need it.
 - ROM dumps read as a larger chip, with the contents repeated or behind empty space, are recognized.
 - A folder dropped on the window may hold the hidden files that macOS leaves in folders; they are passed over.
 

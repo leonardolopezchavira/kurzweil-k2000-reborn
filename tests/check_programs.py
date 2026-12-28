@@ -4,7 +4,8 @@ import array, math, os, pathlib, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 RATE, HOLD, TAIL = 48000, 1.2, 20
-SOUNDS_ON = {"1.0C": {}, "3.87C": {124: "a low bell, still dying away", 149: "its delay is set to 99 % feedback: some .6 dB a second"}}
+SOUNDS_ON = {"1.0C": {}, "3.87C": {124: "a low bell, still dying away", 149: "its delay is set to 99 % feedback: some .6 dB a second"},
+             "3.87C-6.0": {67: "a mark tree, still dying away"}}
 # program: why it does not fall silent
 
 

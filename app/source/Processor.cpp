@@ -46,9 +46,16 @@ juce::StringArray missingFor(const std::map<juce::String, Bytes>& found, const j
     return missing;
 }
 
-// What both versions need, and what each needs of its own.
+// Which v3.87C to name when files are missing: the one with setup ROM v6.0 only when that ROM is there and v12 isn't.
+const char* newerOs(const std::map<juce::String, Bytes>& found) {
+    const bool v12 = found.count("su_hi") && found.count("su_lo"), v6 = found.count("su6_hi") || found.count("su6_lo");
+    return kOsVersions[v6 && !v12 ? 1 : 0];
+}
+
+// What both OS versions need, and what each needs of its own.
 juce::String missingText(const std::map<juce::String, Bytes>& found) {
-    const auto a = missingFor(found, kOsVersions[0]), b = missingFor(found, kOsVersions[1]);
+    const char* const newer = newerOs(found);
+    const auto a = missingFor(found, newer), b = missingFor(found, kOsVersions[2]);
     juce::StringArray both, onlyA, onlyB;
     for (const auto& n : a) (b.contains(n) ? both : onlyA).add(n);
     for (const auto& n : b)
@@ -56,7 +63,7 @@ juce::String missingText(const std::map<juce::String, Bytes>& found) {
     juce::StringArray text;
     if (!both.isEmpty()) text.add(both.joinIntoString(", "));
     if (!onlyA.isEmpty() && !onlyB.isEmpty())
-        text.add(onlyA.joinIntoString(", ") + " (for OS v" + kOsVersions[0] + ") or " + onlyB.joinIntoString(", ") + " (for OS v" + kOsVersions[1] + ")");
+        text.add(onlyA.joinIntoString(", ") + " (for OS v" + osText(newer) + ") or " + onlyB.joinIntoString(", ") + " (for OS v" + kOsVersions[2] + ")");
     return text.joinIntoString("; and ");
 }
 
@@ -124,6 +131,8 @@ constexpr int kMidiBuffer = 1 << 17;  // bytes set aside, so that a block's MIDI
 
 }  // namespace
 
+juce::String osText(const juce::String& os) { return os == kOsVersions[1] ? "3.87C with setup ROM v6.0" : os; }
+
 juce::AudioProcessor::BusesProperties K2Processor::buses() {
     auto b = BusesProperties().withOutput("Mix", juce::AudioChannelSet::stereo(), true);
     for (const char* name : {"A", "B", "C", "D"}) b = b.withOutput(name, juce::AudioChannelSet::stereo(), false);
@@ -170,7 +179,7 @@ juce::File K2Processor::romFolder() {
 
 bool K2Processor::setRomFolder(const juce::File& folder, juce::String& err) {
     const auto found = findRoms(folder);
-    if (!missingFor(found, kOsVersions[0]).isEmpty() && !missingFor(found, kOsVersions[1]).isEmpty()) {
+    if (std::all_of(std::begin(kOsVersions), std::end(kOsVersions), [&](const char* os) { return !missingFor(found, os).isEmpty(); })) {
         err = "Not in this folder: " + missingText(found);
         return false;
     }
@@ -191,10 +200,12 @@ void K2Processor::look(const Found& found) {
     there_ = {};
     addForOther_ = {};
     for (const char* os : kOsVersions) {
-        const auto missing = missingFor(found, os);
-        if (missing.isEmpty()) there_.add(os);
-        else addForOther_ = juce::String("To use OS v") + os + " as well, add " + missing.joinIntoString(", ") + ".";
+        if (missingFor(found, os).isEmpty()) there_.add(os);
     }
+    const bool newer = there_.contains(kOsVersions[0]) || there_.contains(kOsVersions[1]);  // its other setup ROM is no other OS
+    for (const char* os : {newerOs(found), kOsVersions[2]})
+        if (!there_.contains(os) && (os == kOsVersions[2] || !newer))
+            addForOther_ = "To use OS v" + osText(os) + " as well, add " + missingFor(found, os).joinIntoString(", ") + ".";
     if (there_.isEmpty()) addForOther_ = {};
 }
 
@@ -206,7 +217,7 @@ bool K2Processor::haveRoms(const juce::String& os) {
         if (!unread_) note_ = {};
         return true;
     }
-    note_ = "OS v" + os + " can't be started. Not in " + romFolder().getFullPathName() + ": " + missingFor(found, os).joinIntoString(", ");
+    note_ = "OS v" + osText(os) + " can't be started. Not in " + romFolder().getFullPathName() + ": " + missingFor(found, os).joinIntoString(", ");
     return false;
 }
 
@@ -215,7 +226,7 @@ juce::String K2Processor::projectNote() const {
     if (held_.count(os_)) return "The memory in this project is damaged. It stays in the project as it is; changes are not saved until you erase the memory.";
     if (wantedOs_ == os_ || !held_.count(wantedOs_)) return {};
     const bool known = juce::StringArray(kOsVersions, int(std::size(kOsVersions))).contains(wantedOs_);
-    return "The memory in this project is from OS " + wantedOs_ + (known ? ", whose ROM files are not in the ROM folder" : "") + ". It stays in the project as it is.";
+    return "The memory in this project is from OS " + osText(wantedOs_) + (known ? ", whose ROM files are not in the ROM folder" : "") + ". It stays in the project as it is.";
 }
 
 void K2Processor::timerCallback() {

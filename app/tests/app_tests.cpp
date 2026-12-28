@@ -118,7 +118,7 @@ juce::File romsOf(const Folder& f, const juce::String& os) {
     const auto dir = f.dir.getChildFile("roms " + os);
     dir.createDirectory();
     for (const auto& r : juce::File(K2_ROM_DIR).findChildFiles(juce::File::findFiles, false))
-        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
+        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_") && !r.getFileName().startsWith("su6_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
     return dir;
 }
 void useRoms(const Folder& f, const juce::File& dir) {
@@ -1248,6 +1248,45 @@ TEST(app_one_version) {
     CHECK(p.addForOther() == "To use OS v3.87C as well, add eng387_hi, eng387_lo, su_lo.");
     play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
     CHECK_EQ(std::atoi(chosen(p).c_str()), 84);
+}
+
+// The other factory sounds of v3.87C: a choice of their own when both setup ROMs are there, and enough alone.
+TEST(app_setup_6) {
+    const juce::File roms(K2_ROM_DIR);
+    for (const char* name : {"eng387_hi", "eng387_lo", "su_hi", "su_lo", "su6_hi", "su6_lo", "fx"})
+        if (!roms.getChildFile(juce::String(name) + ".bin").existsAsFile()) return std::puts("  skip: no setup ROM v6.0"), void();
+    Folder f(false);
+    f.dir.getChildFile("factory-3.87C.nv").replaceWithData(savedRam387().data(), savedRam387().size());
+    juce::String err;
+    const auto six = f.dir.getChildFile("roms six");
+    six.createDirectory();
+    for (const auto& r : roms.findChildFiles(juce::File::findFiles, false))
+        if (!r.getFileName().startsWith("eng_") && !r.getFileName().startsWith("su_")) r.copyFileTo(six.getChildFile(r.getFileName()));
+    useRoms(f, roms);
+    {
+        K2Processor p(true);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C" && p.hasOs("3.87C-6.0") && chosen(p).find("3rd World Order") != std::string::npos);
+        p.setOs("3.87C-6.0");
+        CHECK(waitUntil([&] { return p.os() == "3.87C-6.0"; }, 300000) && p.message().isEmpty());
+        CHECK(chosen(p).find("Acoustic Piano") != std::string::npos);
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 2)}});
+        CHECK(chosen(p).find("Stage Piano") != std::string::npos);
+        p.setOs("3.87C");  // each has its own memory
+        CHECK(p.os() == "3.87C" && chosen(p).find("3rd World Order") != std::string::npos);
+        p.setOs("3.87C-6.0");
+        CHECK(chosen(p).find("Stage Piano") != std::string::npos);
+    }
+    useRoms(f, six);
+    {
+        K2Processor p(false);
+        p.prepareToPlay(48000, 480);
+        CHECK(p.os() == "3.87C-6.0" && !p.hasOs("3.87C") && chosen(p).find("Acoustic Piano") != std::string::npos);
+        CHECK(!p.addForOther().contains("su_"));
+    }
+    six.getChildFile("su6_lo.bin").deleteFile();
+    K2Processor p(false);
+    CHECK(!p.setRomFolder(six, err) && err.contains("su6_lo (for OS v3.87C with setup ROM v6.0)"));
 }
 
 // While the memory for one version is made, the other one is asked for, and that needs its own.
