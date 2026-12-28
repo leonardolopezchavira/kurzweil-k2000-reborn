@@ -78,7 +78,7 @@ To make the ZIP file for a release, type `tools/dist-mac.sh`.
 - We used the VST3 in Ableton Live 12 Suite.
 - We loaded files from two SCSI disk images.
 - We compared some of the programs with a real K2000 that has OS v3.87.
-- We did not do a test of OS v1.0C on a Mac.
+- We used OS v3.87C and OS v1.0C on the Mac. The programs had the correct sound.
 
 ## License
 
