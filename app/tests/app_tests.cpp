@@ -6,6 +6,9 @@
 #ifdef _WIN32
 #include <share.h>
 #endif
+#ifdef __APPLE__
+#include <CoreFoundation/CoreFoundation.h>
+#endif
 
 #include "Panel.h"
 #include "Processor.h"
@@ -474,7 +477,7 @@ TEST(app_editor_port_devices) {
     };
     juce::String from, to;
     for (int i = 0; i < 100 && (from.isEmpty() || to.isEmpty()); ++i) {
-        juce::Thread::sleep(20);
+        CFRunLoopRunInMode(kCFRunLoopDefaultMode, .02, false);  // JUCE hears of new devices there
         from = find(juce::MidiInput::getAvailableDevices());
         to = find(juce::MidiOutput::getAvailableDevices());
     }
