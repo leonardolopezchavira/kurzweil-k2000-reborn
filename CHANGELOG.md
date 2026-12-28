@@ -1,15 +1,27 @@
 # Changelog
 
-## 1.1.0
+## 1.2.0
 
-- macOS 11 or later on Apple Silicon: the standalone app and the VST3.
-- The factory sounds of setup ROM v6.0 (Acoustic Piano, Stage Piano, ...) with OS v3.87C. With both setup ROMs in the
-  folder, Settings switches between them; each has its own memory.
-- The Orchestral and Contemporary sound ROM options, with setup ROM K2VX v5 and OS v3.87C: 400 more programs, 600 to 999.
-  They are one more choice in Settings, with its own memory.
+- Settings has a button for each setup ROM of OS v3.87C in the ROM folder: K2VX v5.00, v1.0, v1.2TS and v6.0. Each has its own
+  memory. The memory that version 1.1.0 or older saved for v3.87C goes to the setup ROM that version used.
+- In this fork, the v3.87C memory of version 1.1.0 goes to setup ROM v1.2TS, which that version always used.
+
+From the fork by leonardolopezchavira:
+
+- It builds on macOS 11 or later: the standalone app and the VST3 (`tools/dist-mac.sh` makes the Apple Silicon archive).
+- Setup ROM v6.0 is recognized (Acoustic Piano, Stage Piano, ...).
 - Samples played backwards from above their end sound; a few keys of three drum programs of setup ROM v6.0 need it.
 - ROM dumps read as a larger chip, with the contents repeated or behind empty space, are recognized.
 - A folder dropped on the window may hold the hidden files that macOS leaves in folders; they are passed over.
+
+## 1.1.0
+
+- The panel's **Keyboard** button hides the keys, sliders, wheels and pedals; the choice is remembered.
+- The mouse wheel goes the way of the program list: down for the next program, up for the one before.
+- Optional RM-1 Orchestral and RM-2 Contemporary sample ROMs: the four 2 MB chips of each module are recognized by
+  content and played at the bank positions the OS uses (see the guide). The Setup ROM versions with the Orchestral and
+  Contemporary programs (v1.0 and K2VX v5.00) are recognized too. Without the expansion chips, base programs still work
+  normally; expanded layers are silent.
 
 ## 1.0.0
 

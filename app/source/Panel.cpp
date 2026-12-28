@@ -28,7 +28,7 @@ constexpr PanelItem kItems[] = {
     {"5", 1068, 96, 38, 18}, {"6", 1126, 96, 38, 18}, {"7", 1010, 136, 38, 18}, {"8", 1068, 136, 38, 18},
     {"9", 1126, 136, 38, 18}, {"plusminus", 1010, 176, 38, 18}, {"0", 1068, 176, 38, 18},
     {"clear", 1126, 176, 38, 18}, {"cancel", 1010, 222, 56, 20}, {"enter", 1108, 222, 56, 20},
-    {"settings", 1090, 276, 74, 18}, {"volume", 20, 330, 32, 20}, {"dataSlider", 66, 490, 32, 20},
+    {"hideKeyboard", 1006, 276, 74, 18}, {"settings", 1090, 276, 74, 18}, {"volume", 20, 330, 32, 20}, {"dataSlider", 66, 490, 32, 20},
     {"pitchWheel", 112, 406, 24, 28}, {"modWheel", 150, 476, 24, 28}, {"pressure", 188, 490, 32, 20}, {"controlPedal", 234, 490, 32, 20},
     {"footSwitch1", 282, 362, 44, 22}, {"footSwitch2", 282, 420, 44, 22},
     {"floppy", 390, 530, 220, 20}, {"scsi0", 662, 530, 230, 20}, {"scsi1", 944, 530, 230, 20},
@@ -45,7 +45,7 @@ constexpr Label kLabels[] = {
     {"8", 1087, 149, Bold}, {"VWX", 1087, 166, Second}, {"9", 1145, 149, Bold}, {"YZ", 1145, 166, Second},
     {"+/\xe2\x88\x92", 1029, 189, Bold}, {"UPPER/lower", 1029, 206, Second}, {"0", 1087, 189, Bold},
     {"0-9", 1087, 206, Second}, {"CLR", 1145, 189, Bold}, {"Space", 1145, 206, Second}, {"Cancel", 1038, 236.5f, Main},
-    {"Enter", 1136, 236.5f, Main}, {"Settings", 1127, 289.5f, Main}, {"Volume", 36, 532, Main},
+    {"Enter", 1136, 236.5f, Main}, {"Keyboard", 1043, 289.5f, Main}, {"Settings", 1127, 289.5f, Main}, {"Volume", 36, 532, Main},
     {"Data", 82, 532, Main}, {"Pitch", 124, 532, Main}, {"Mod", 162, 532, Main}, {"Pressure", 204, 532, Main}, {"Pedal", 250, 532, Main},
     {"1", 304, 377, Bold}, {"2", 304, 435, Bold}, {"Switch", 304, 356, Main}, {"Pedals", 304, 532, Main},
     {"Floppy", 367, 544, Main}, {"SCSI 0", 639, 544, Main}, {"SCSI 1", 921, 544, Main},
@@ -60,6 +60,7 @@ struct Look {
     Colour paper, ink;
 };
 const Look kLooks[] = {{Colour(0xffb9cfe8), Colour(0xff14233f)}, {Colour(0xff2f51b4), Colour(0xfff4eedd)}};  // light, dark
+const Colour kBack(0xff1b1d21);
 constexpr float kPress = 8, kPressed = 80;  // from where a key was struck, downward: pressure begins, and is full
 
 const k2::ButtonName* button(const char* id) {
@@ -115,10 +116,9 @@ Panel::Panel(K2Processor& p) : AudioProcessorEditor(p), processor_(p), settings_
     setOpaque(true);
     addChildComponent(settings_);
     setResizable(true, true);
-    setResizeLimits(int(kWidth * .6f), int(kHeight * .6f), int(kWidth * 2), int(kHeight * 2));
-    getConstrainer()->setFixedAspectRatio(double(kWidth) / double(kHeight));
-    const int width = juce::jlimit(int(kWidth * .6f), int(kWidth * 2), p.settings().getIntValue("panelWidth", int(kWidth)));
-    setSize(width, juce::roundToInt(float(width) * kHeight / kWidth));
+    hidden_ = p.settings().getBoolValue("hideKeyboard");
+    fit(juce::jlimit(int(kWidth * .6f), int(kWidth * 2), p.settings().getIntValue("panelWidth", int(kWidth))));
+    settings_.onVisibility = [this] { fit(getWidth()); };
     startTimerHz(30);
     timerCallback();
 }
@@ -132,7 +132,14 @@ Panel::~Panel() {
     }
 }
 
-void Panel::redraw(Rectangle<float> r) { repaint((r * (float(getWidth()) / kWidth)).getSmallestIntegerContainer().expanded(2)); }
+void Panel::fit(int width) {
+    auto& c = *getConstrainer();
+    c.setFixedAspectRatio(double(kWidth) / double(height()));
+    c.setSizeLimits(int(kWidth * .6f), int(height() * .6f), int(kWidth * 2), int(height() * 2));
+    setSize(width, juce::roundToInt(float(width) * height() / kWidth));
+}
+
+void Panel::redraw(Rectangle<float> r) { repaint(onScreen(r).getSmallestIntegerContainer().expanded(2)); }
 
 void Panel::timerCallback() {
     k2::app::Picture p;
@@ -185,8 +192,21 @@ Rectangle<float> Panel::handle(const PanelItem& i) const {
 void Panel::paint(juce::Graphics& g) {
     g.addTransform(juce::AffineTransform::scale(float(getWidth()) / kWidth));
     g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+    if (!cut()) return paintDrawing(g);
+    g.fillAll(kBack);
+    {
+        const juce::Graphics::ScopedSaveState whole(g);
+        g.reduceClipRegion(0, 0, int(kWidth), int(kCutTop));
+        paintDrawing(g);
+    }
+    g.addTransform(juce::AffineTransform::translation(0, kCutTop - kCutEnd));
+    g.reduceClipRegion(336, int(kCutEnd), int(kWidth) - 336, int(kHeight - kCutEnd));  // the drives, without the sliders' names
+    paintDrawing(g);
+}
+
+void Panel::paintDrawing(juce::Graphics& g) {
     const Colour edge(0xff0b0c0e), cream(0xfff2eddc), green(0xff4db071);
-    g.fillAll(Colour(0xff1b1d21));
+    g.fillAll(kBack);
     g.setColour(Colour(0xff26292e));
     g.fillRoundedRectangle(8, 8, 1184, 300, 6);
     g.setColour(green);
@@ -344,7 +364,7 @@ void Panel::release() {
 
 void Panel::mouseDown(const juce::MouseEvent& e) {
     release();  // of a second mouse button
-    const auto p = at(e);
+    const auto p = uncut(at(e));
     const bool right = e.mods.isPopupMenu();
     if (wheel().contains(p) && !right) {
         turning_ = true;
@@ -362,6 +382,11 @@ void Panel::mouseDown(const juce::MouseEvent& e) {
     if (!hit) return;
     if (is(*hit, "settings")) {
         settings_.open();
+    } else if (is(*hit, "hideKeyboard")) {
+        auto& s = processor_.settings();
+        processor_.reloadSettings();
+        s.setValue("hideKeyboard", hidden_ = !hidden_);
+        fit(getWidth());
     } else if (const int d = driveOf(*hit); d >= 0) {
         diskMenu(*hit, k2::Drive(d));
     } else if (const auto* b = button(hit->id)) {
@@ -460,7 +485,7 @@ void Panel::diskMenu(const PanelItem& item, k2::Drive d) {
         juce::String err;
         if (!drives.eject(d, err)) tell(err);
     });
-    const auto area = (item.area() * (float(getWidth()) / kWidth)).getSmallestIntegerContainer();
+    const auto area = onScreen(item.area()).getSmallestIntegerContainer();
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(area)).withDeletionCheck(*this));
 }
 
@@ -468,7 +493,7 @@ void Panel::diskMenu(const PanelItem& item, k2::Drive d) {
 void Panel::filesDropped(const juce::StringArray& names, int x, int y) {
     juce::Array<juce::File> files;
     for (const auto& n : names) files.add(juce::File(n));
-    const PanelItem* hit = itemAt(juce::Point<int>(x, y).toFloat() / (float(getWidth()) / kWidth));
+    const PanelItem* hit = itemAt(uncut(juce::Point<int>(x, y).toFloat() / (float(getWidth()) / kWidth)));
     const int d = hit ? driveOf(*hit) : -1;
     auto& drives = processor_.drives();
     juce::String err;
@@ -477,13 +502,13 @@ void Panel::filesDropped(const juce::StringArray& names, int x, int y) {
     tell(err);
 }
 
-// Over the wheel or the display: one click a notch. A touchpad's small steps are added up.
+// Over the wheel or the display: one click a notch, down for the next program, as in any list. A touchpad's small steps are added up.
 void Panel::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
     const auto p = at(e);
     if (!wheel().contains(p) && !display().contains(p)) return;
-    int clicks = w.deltaY > 0 ? 1 : w.deltaY < 0 ? -1 : 0;
+    int clicks = w.deltaY > 0 ? -1 : w.deltaY < 0 ? 1 : 0;
     if (w.isSmooth) {
-        turned_ += w.deltaY * 10;
+        turned_ -= w.deltaY * 10;
         clicks = int(turned_);
         turned_ -= float(clicks);
     }

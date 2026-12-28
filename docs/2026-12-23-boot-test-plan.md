@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- Repository: `C:\Users\abart\Desktop\kurzweil\reborn`, AGPLv3. Nothing is pushed anywhere.
-- `C:\Users\abart\Desktop\Ensoniq TS` is read only.
+- Repository: `kurzweil-k2000-reborn`, AGPLv3. Nothing is pushed anywhere.
+- The TS Reborn project folder is read only.
 - The OS runs unmodified, from ROM files the user has. No patched bytes, no skipped code, no forced PC.
 - ROMs, manuals, disassembly listings and recordings never enter git.
 - `src/` has no file access, no OS calls and no JUCE. Files are read by `tools/` and `tests/`.
