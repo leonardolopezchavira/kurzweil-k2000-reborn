@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- macOS 11 or later on Apple Silicon: the standalone app and the VST3.
+- ROM dumps read as a larger chip, with the contents repeated or behind empty space, are recognized.
+- A folder dropped on the window may hold the hidden files that macOS leaves in folders; they are passed over.
+
 ## 1.0.0
 
 The first release: a standalone app and a VST3 for Windows and Linux.

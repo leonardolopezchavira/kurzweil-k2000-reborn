@@ -1,0 +1,27 @@
+# Builds and tests on Apple Silicon. Tests that need ROMs skip themselves; the ROMs are never here.
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release archive
+        run: BUILD=build-app tools/dist-mac.sh
+      - name: Tests
+        run: |
+          cmake --build build-app --parallel "$(sysctl -n hw.ncpu)"
+          build-app/k2_tests
+          build-app/k2_rt_tests
+          "$(find build-app -name k2_app_tests -type f -perm +111 | head -1)" app_
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K2000-Reborn-macos
+          path: dist/*.zip
+          if-no-files-found: error

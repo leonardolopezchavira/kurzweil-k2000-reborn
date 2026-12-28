@@ -1446,6 +1446,17 @@ TEST(app_cd) {
     CHECK(!p.drives().insert(k2::Drive::Floppy, f.dir.getChildFile("disc.iso"), err));
 }
 
+TEST(app_folder_from_a_mac) {  // what macOS adds to a folder is no K2000 file, and not worth a message
+    Folder f(false);
+    juce::String err;
+    Drives d([](k2::Drive) {});
+    const auto dir = f.dir.getChildFile("sounds");
+    dir.createDirectory();
+    for (const char* name : {"ONE.KRZ", "._ONE.KRZ", ".DS_Store"}) dir.getChildFile(name).replaceWithText("PRAM");
+    CHECK(d.insertFiles({dir}, err) && err.isEmpty());
+    CHECK(d.text(k2::Drive::Scsi1) == "ONE.KRZ");
+}
+
 TEST(app_cue_without_quotes) {
     Folder f(false);
     juce::String err;

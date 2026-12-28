@@ -31,7 +31,9 @@ std::map<juce::String, Bytes> findRoms(const juce::File& folder) {
         const auto size = f.getSize();
         if (size > 0x100000 || size < 1024 || !juce::isPowerOfTwo(size)) continue;
         Bytes data = load(f);
-        if (const char* name = k2::app::romName(data)) found.emplace(name, std::move(data));
+        const char* name = k2::app::romName(data);
+        while (!name && k2::app::halveDump(data)) name = k2::app::romName(data);
+        if (name) found.emplace(name, std::move(data));
         if (found.size() == std::size(k2::app::kRomNames)) break;
     }
     return found;
@@ -84,8 +86,12 @@ constexpr size_t kMostSamples = k2::Machine::kSampleWords * 2;  // bytes
 
 juce::File settingsFolder() {
     const auto other = juce::SystemStats::getEnvironmentVariable("K2_SETTINGS_DIR", {});  // for the checks
-    return other.isNotEmpty() ? juce::File(other)
-                              : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("K2000 Reborn");
+    if (other.isNotEmpty()) return juce::File(other);
+    auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+#if JUCE_MAC
+    folder = folder.getChildFile("Application Support");  // JUCE gives ~/Library
+#endif
+    return folder.getChildFile("K2000 Reborn");
 }
 
 juce::PropertiesFile::Options settingsOptions() {
