@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
+- The macOS archive leaves out macOS's own file metadata, which some unzip programs left inside the app and the VST3, breaking
+  their signatures.
 
 ## 1.2.1
 
