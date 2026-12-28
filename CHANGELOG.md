@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - macOS 11 or later on Apple Silicon: the standalone app and the VST3.
 - The factory sounds of setup ROM v6.0 (Acoustic Piano, Stage Piano, ...) with OS v3.87C. With both setup ROMs in the

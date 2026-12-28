@@ -25,6 +25,6 @@ New-Item -ItemType Directory -Force "$out\docs" | Out-Null
 Copy-Item -LiteralPath "$built\Standalone\K2000 Reborn.exe" $out
 Copy-Item -LiteralPath "$built\VST3\K2000 Reborn.vst3" $out -Recurse
 Copy-Item -LiteralPath README.md, LICENSE, CHANGELOG.md $out
-Copy-Item -LiteralPath docs\guide.md, docs\panel.png "$out\docs"
+Copy-Item -LiteralPath docs\guide.md, docs\panel.png, docs\settings-mac.png "$out\docs"
 Compress-Archive -LiteralPath $out -DestinationPath "$out.zip"
 Write-Host "dist: $root\$out.zip"
