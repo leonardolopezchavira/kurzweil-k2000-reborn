@@ -17,6 +17,9 @@ const char* romName(const std::vector<uint8_t>& file) {
         // Setup ROMs: v1.2TS (base programs), v1.0 (Orchestral), v6.0 (other base programs), K2VX v5.00 (Contemporary and Orchestral)
         {"su_hi", 0x20000, 0x36B8C74E720C1D6Eu},
         {"su_lo", 0x20000, 0x86087D19DC1C99B5u},
+        // "K2000 + ROM": v1.2TS plus the 600-999 of K2VX v5.00 (tools/build_k2000_plus_rom.py)
+        {"su_hi", 0x80000, 0xC2198F143ED8B581u},
+        {"su_lo", 0x80000, 0xD36765479576CDB4u},
         {"su1_hi", 0x40000, 0x617C53099D03C771u},
         {"su1_lo", 0x40000, 0x864B9FE8C0C72D38u},
         {"su6_hi", 0x40000, 0x53D1159EE3F2C3F4u},
