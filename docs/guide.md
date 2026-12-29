@@ -43,7 +43,7 @@ The expansion chips hold sample data only. The programs and setups that use them
 - **v1.0** (256 KB each): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
 - **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
 
-With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). The Setup versions do not share memories: switching Setup mounts that Setup's own memory and factory memory, so switching does not mix presets or samples. v1.2TS is used by default when it is present (the original K2000 base bank, programs 1–199); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
+With more than one complete pair in the folder, **Settings** has a button for each (**K2000 + ROM** is v1.2TS, **VP + ROM** is K2VX v5.00); see [OS versions](#4-os-versions). The Setup versions do not share memories: switching Setup mounts that Setup's own memory and factory memory, so switching does not mix presets or samples. v1.2TS is used by default when it is present (the original K2000 base bank, programs 1–199); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
@@ -99,8 +99,8 @@ One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. W
 Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own
 programs, and both are kept. A DAW project opens with the version it was saved with.
 
-v3.87C has a button for each of its setup ROMs: K2VX v5.00, v1.0, v1.2TS and v6.0. They count as versions of their own here,
-each with its own memory. v1.2TS is used at first when it is in the folder (the original K2000 base bank, programs 1–199
+v3.87C has a button for each of its setup ROMs: **K2000 + ROM** (v1.2TS), **v6.0**, **v1.0** and **VP + ROM** (K2VX v5.00).
+They count as versions of their own here, each with its own memory. v1.2TS is used at first when it is in the folder (the original K2000 base bank, programs 1–199
 including 127 `Touch Down`); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. K2000 Reborn 1.1.0 and older had
 one memory for v3.87C; it goes to v1.2TS when that setup ROM is present, else the first available in that order. In the
 standalone app the old files stay as they were.
@@ -122,7 +122,7 @@ To load (v3.87C):
 4. Choose the bank, for example 200...299, press **OK**, then **Append** or **Fill**.
 5. Press **Program** and go to the bank: 2, 0, 0, Enter.
 
-For the K2VP presets, select K2VX v5.00 in Settings first, load `K2VPBASE.KRZ` the same way, and choose bank 200...299
+For the K2VP presets, select **VP + ROM** (K2VX v5.00) in Settings first, load `K2VPBASE.KRZ` the same way, and choose bank 200...299
 with **Append** or **Fill**. It fills programs 200–398 (200 `Cheeze`, 201 `Acoustic Piano`, … 398 `Default Program`),
 stored in v5.00's user memory.
 
