@@ -1,9 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
 <!-- The app icon; icon.png is this drawing at 1024 x 1024. All lettering is outlines, so no font is needed. -->
 <defs>
-<linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="180" y1="60" x2="844" y2="964"><stop offset="0" stop-color="#1f2124"/><stop offset=".15" stop-color="#2b2d31"/><stop offset=".34" stop-color="#1a1b1e"/><stop offset=".60" stop-color="#111214"/><stop offset=".84" stop-color="#212327"/><stop offset="1" stop-color="#141517"/></linearGradient>
-<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a9ea6"/><stop offset=".3" stop-color="#54585f"/><stop offset=".6" stop-color="#2e3034"/><stop offset=".88" stop-color="#6f737b"/><stop offset="1" stop-color="#44474d"/></linearGradient>
-<linearGradient id="trace" gradientUnits="userSpaceOnUse" x1="180" y1="60" x2="844" y2="964"><stop offset="0" stop-color="#6a6e76"/><stop offset=".15" stop-color="#7d828a"/><stop offset=".34" stop-color="#5c6067"/><stop offset=".65" stop-color="#50545a"/><stop offset=".85" stop-color="#71757d"/><stop offset="1" stop-color="#565a61"/></linearGradient>
+<linearGradient id="metal" gradientUnits="userSpaceOnUse" x1="180" y1="60" x2="844" y2="964">
+<stop offset="0" stop-color="#3a3d42"/><stop offset=".13" stop-color="#6d7178"/><stop offset=".22" stop-color="#34373b"/>
+<stop offset=".36" stop-color="#141517"/><stop offset=".60" stop-color="#0b0c0d"/><stop offset=".74" stop-color="#1d1f22"/>
+<stop offset=".85" stop-color="#5a5e65"/><stop offset=".92" stop-color="#2b2d31"/><stop offset="1" stop-color="#111214"/></linearGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d5d9df"/><stop offset=".3" stop-color="#5d6168"/>
+<stop offset=".6" stop-color="#2a2c30"/><stop offset=".88" stop-color="#a4a9b1"/><stop offset="1" stop-color="#4a4d53"/></linearGradient>
+<linearGradient id="trace" gradientUnits="userSpaceOnUse" x1="180" y1="60" x2="844" y2="964">
+<stop offset="0" stop-color="#7d828a"/><stop offset=".15" stop-color="#b4b9c1"/><stop offset=".32" stop-color="#565a61"/>
+<stop offset=".65" stop-color="#4a4d53"/><stop offset=".85" stop-color="#a4a9b1"/><stop offset="1" stop-color="#565a61"/></linearGradient>
 <filter id="grain" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".0035 .55" numOctaves="3" seed="7"/>
 <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.6 0 0 0 -.68"/></filter>
 <clipPath id="face"><rect x="107" y="107" width="810" height="810" rx="179"/></clipPath>
