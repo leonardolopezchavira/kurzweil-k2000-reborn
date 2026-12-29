@@ -30,7 +30,7 @@ for bundle in "$out/K2000 Reborn.app" "$out/K2000 Reborn.vst3"; do
     codesign --verify --strict "$bundle"
 done
 cp README.md LICENSE CHANGELOG.md "$out/"
-cp docs/guide.md docs/panel.png docs/settings-mac.png "$out/docs/"
+cp docs/guide.md docs/panel.png docs/panel-indigo.png docs/settings-mac.png "$out/docs/"
 # Without macOS's own file metadata: some unzip programs leave it inside the bundles, and their signatures are no longer valid.
 ditto -c -k --norsrc --noextattr --keepParent "$out" "$out.zip"
 echo "dist: $PWD/$out.zip"

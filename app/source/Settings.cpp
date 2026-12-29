@@ -39,6 +39,16 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
             showChoices();
         };
     }
+    for (size_t i = 0; i < colours_.size(); ++i) {
+        colours_[i].setButtonText(i ? "Indigo" : "Black");
+        colours_[i].onClick = [this, i] {
+            auto& s = processor_.settings();
+            processor_.reloadSettings();
+            s.setValue("indigo", i > 0);
+            showChoices();
+            repaint();
+        };
+    }
     auto* boost = processor_.params().getParameter("boost");
     for (size_t i = 0; i < boosts_.size(); ++i) {
         boosts_[i].setButtonText(boost->getAllValueStrings()[int(i)]);
@@ -56,6 +66,7 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
         }
     };
     add(looks_);
+    add(colours_);
     add(boosts_);
 }
 
@@ -63,6 +74,7 @@ SettingsPage::~SettingsPage() { setLookAndFeel(nullptr); }
 
 void SettingsPage::showChoices() {
     for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setToggleState(processor_.settings().getBoolValue("darkDisplay") == (i > 0), juce::dontSendNotification);
+    for (size_t i = 0; i < colours_.size(); ++i) colours_[i].setToggleState(processor_.settings().getBoolValue("indigo") == (i > 0), juce::dontSendNotification);
     const auto* boost = processor_.params().getRawParameterValue("boost");
     for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setToggleState(juce::roundToInt(boost->load()) == int(i), juce::dontSendNotification);
 }
@@ -96,13 +108,14 @@ void SettingsPage::resized() {
     for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(std::array{428, 362, 218, 296, 537}[i], 210, std::array{95, 60, 72, 60, 85}[i], 32);
     for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setBounds(740 + 95 * int(i), 210, 85, 32);
     for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setBounds(740 + 95 * int(i), 255, 85, 32);
+    for (size_t i = 0; i < colours_.size(); ++i) colours_[i].setBounds(740 + 95 * int(i), 318, 85, 32);
     restart_.setBounds(80, 272, 220, 32);
     erase_.setBounds(80, 312, 220, 32);
     close_.setBounds(1000, 490, 120, 32);
 }
 
 void SettingsPage::paint(juce::Graphics& g) {
-    g.fillAll(juce::Colour(0xf8202328));
+    g.fillAll(juce::Colour(processor_.settings().getBoolValue("indigo") ? 0xf81f2446 : 0xf8202328));
     const auto line = [&](const juce::String& text, int x, int y, int size, juce::uint32 colour) {
         g.setColour(juce::Colour(colour));
         g.setFont(look_.letters->regular(float(size)));
@@ -121,6 +134,8 @@ void SettingsPage::paint(juce::Graphics& g) {
     line("Display", 640, 219, 15, 0xfff2eddc);
     line("Level", 640, 264, 15, 0xfff2eddc);
     line("Of the mix. The peaks are held below full scale, except at 0 dB.", 740, 294, 15, 0xfff2eddc);
+    line("Color", 640, 327, 15, 0xfff2eddc);
+    line("Indigo as on the K2VX.", 940, 327, 15, 0xfff2eddc);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."
                                    : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 15, 0xfff2eddc);
     line("On the panel: drag a held key downward to press it harder. A right click presses a button together with its neighbour (arrows, Chan/Bank, plus and minus, soft 1+2, 3+4, 5+6), "

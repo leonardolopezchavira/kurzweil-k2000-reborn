@@ -31,6 +31,13 @@ This README tells you only about the changes in this fork. For all other informa
 
 Each version on the **Settings** page has a different memory. If you change the version, the app keeps the data of the other versions.
 
+### Color of the panel
+
+- The panel can be black or indigo. The indigo panel looks like the Kurzweil K2VX.
+- To change the color, click **Settings**. Then click **Black** or **Indigo**. The app and the VST3 use the same color.
+
+![The indigo panel](docs/panel-indigo.png)
+
 ### Memory from version 1.1.0 of this fork
 
 - The names of the buttons on the **Settings** page are different from version 1.1.0. **OS v3.87C** is now **v1.2TS**, **v3.87C, setup 6.0** is now **v6.0**, and **v3.87C, Orch. + Contemp.** is now **K2VX v5.00**.

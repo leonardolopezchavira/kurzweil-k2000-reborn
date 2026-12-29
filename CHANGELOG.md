@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
+
 ## 1.2.0
 
 - Settings has a button for each setup ROM of OS v3.87C in the ROM folder: K2VX v5.00, v1.0, v1.2TS and v6.0. Each has its own
