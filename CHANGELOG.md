@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
-- The app has a new icon: K2, 00 in a green square, and REBORN in amber, after the K2VX's lettering.
+- The app has a new icon: K2, 00 in a green square, and REBORN in amber on black polished aluminum, after the K2VX's lettering.
 
 ## 1.2.0
 
