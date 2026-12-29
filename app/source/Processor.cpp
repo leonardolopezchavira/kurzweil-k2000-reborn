@@ -54,9 +54,19 @@ juce::String osText(const juce::String& os) {
     return "3.87C with setup ROM " + (setup == "VX" ? juce::String("K2VX v5.00") : "v" + setup);
 }
 
+// Which setup ROM is used when the choice is not given: v1.2TS (the original base bank) first, then
+// K2VX v5.00, v1.0 and v6.0; OS v1.0C comes after all of them.
+constexpr const char* kSetupOrder[] = {"3.87C-1.2TS", "3.87C-VX", "3.87C-1.0", "3.87C-6.0"};
+
+juce::String preferredOs(const juce::StringArray& available) {
+    for (const char* os : kSetupOrder)
+        if (available.contains(os)) return os;
+    return available.isEmpty() ? juce::String() : available[0];
+}
+
 // Which v3.87C to name when files are missing: the first with any of its setup ROM there, else v1.2TS.
 const char* newerOs(const std::map<juce::String, Bytes>& found) {
-    for (const char* os : kOsVersions)
+    for (const char* os : kSetupOrder)
         for (const char* name : k2::app::kRomNames)
             if (juce::String(name).startsWith("su") && k2::app::romNeeded(name, os) && found.count(name)) return os;
     return "3.87C-1.2TS";
@@ -222,7 +232,7 @@ void K2Processor::look(const Found& found) {
 
 void K2Processor::adoptOld() {
     auto owner = settings_.getValue("memory387");
-    if (!there_.contains(owner)) owner = there_[0];
+    if (!there_.contains(owner)) owner = preferredOs(there_);
     if (owner == "1.0C") return;  // no v3.87C yet
     if (first_ && settings_.getValue("memory387").isEmpty() && file("memory", kOldName).exists()) {
         settings_.setValue("memory387", owner);  // stays with it when more setup ROMs come
@@ -423,7 +433,7 @@ void K2Processor::start(Memory memory) {
                                           : "Not in " + folder.getFullPathName() + ": " + missingText(found);
         return;
     }
-    const juce::String os = there_.contains(memory.os) ? memory.os : there_.contains(wantedOs_) ? wantedOs_ : there_[0];
+    const juce::String os = there_.contains(memory.os) ? memory.os : there_.contains(wantedOs_) ? wantedOs_ : preferredOs(there_);
     if (!memory.ram.empty() && memory.os != os) return;  // its ROMs went in this moment; the engine goes on
     k2::Roms roms;
     for (const auto& [name, data] : found)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+- Setup ROM v1.2TS (the original K2000 base bank, programs 1–199 including 127 `Touch Down`) is used by default when its
+  pair is in the ROM folder. If v1.2TS is not there, K2VX v5.00 is used, then v1.0, then v6.0. Each Setup keeps its own
+  memory and factory memory, so switching does not mix presets or samples. The one v3.87C memory of version 1.1.0 and
+  older goes to v1.2TS when present, else the first setup ROM in that order.
+- Verified the K2VX v5.00 banks with RM-1 Orchestral and RM-2 Contemporary fitted: base 1–199, VX 600–799, Contemporary
+  800–899 and Orchestral 900–999 all sound.
+- With K2VX v5.00 selected, K2VP presets (`K2VPBASE.KRZ`) load through Disk mode into user bank 200–398; all 199 VP
+  programs were checked and sound.
+
 ## 1.2.0
 
 - Settings has a button for each setup ROM of OS v3.87C in the ROM folder: K2VX v5.00, v1.0, v1.2TS and v6.0. Each has its own

@@ -23,7 +23,7 @@ SettingsPage::SettingsPage(K2Processor& p) : processor_(p) {
     close_.onClick = [this] { setVisible(false); };
     for (size_t i = 0; i < os_.size(); ++i) {
         addAndMakeVisible(os_[i]);
-        os_[i].setButtonText(std::array{"K2VX v5.00", "v1.0", "v1.2TS", "v6.0", "OS v1.0C"}[i]);
+        os_[i].setButtonText(std::array{"VP + ROM", "v1.0", "K2000 + ROM", "v6.0", "OS v1.0C"}[i]);
         os_[i].setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff3f74b5));
         os_[i].onClick = [this, i] {
             processor_.setOs(kOsVersions[i]);
@@ -93,7 +93,7 @@ void SettingsPage::chooseFolder() {
 
 void SettingsPage::resized() {
     folder_.setBounds(80, 100, 220, 32);
-    for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(std::array{428, 362, 218, 296, 537}[i], 210, std::array{95, 60, 72, 60, 85}[i], 32);
+    for (size_t i = 0; i < os_.size(); ++i) os_[i].setBounds(std::array{453, 387, 218, 321, 554}[i], 210, std::array{95, 60, 97, 60, 85}[i], 32);
     for (size_t i = 0; i < looks_.size(); ++i) looks_[i].setBounds(740 + 95 * int(i), 210, 85, 32);
     for (size_t i = 0; i < boosts_.size(); ++i) boosts_[i].setBounds(740 + 95 * int(i), 255, 85, 32);
     restart_.setBounds(80, 272, 220, 32);

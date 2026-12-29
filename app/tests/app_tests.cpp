@@ -1337,7 +1337,7 @@ TEST(app_setup_roms) {
         {
             K2Processor p(standalone);
             p.prepareToPlay(48000, 480);
-            CHECK(waitUntil([&] { return started(p); }, 60000) && p.os() == "3.87C-VX");  // until then no other can be chosen
+            CHECK(waitUntil([&] { return started(p); }, 60000) && p.os() == kNew);  // v1.2TS is the default; until then no other can be chosen
             CHECK(p.hasOs("1.0C") && p.addForOther().isEmpty());
             int n = 10;
             for (const auto& [os, name] : first) {

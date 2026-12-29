@@ -43,7 +43,7 @@ The expansion chips hold sample data only. The programs and setups that use them
 - **v1.0** (256 KB each): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
 - **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
 
-With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
+With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). The Setup versions do not share memories: switching Setup mounts that Setup's own memory and factory memory, so switching does not mix presets or samples. v1.2TS is used by default when it is present (the original K2000 base bank, programs 1–199); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
@@ -82,8 +82,9 @@ allow it: your ROM files or disks are there.
 - **Keyboard** hides the keys, sliders, wheels and pedals, and shows them again. The drives stay, under the buttons.
 - Drag a corner to change the size.
 
-**Settings** has two more choices:
+**Settings** has these choices:
 
+- **OS** and **Setup**: the machine version, and under OS v3.87C the Setup ROM (see section 4).
 - **Display**: light (dark letters on pale blue) or dark (pale letters on blue, as on a K2500 with its light on).
 - **Level**: raises the mix by 6, 12 or 18 dB and holds the peaks below full scale. The K2000's programs differ a lot in
   level, by up to 20 dB between two pads; +12 or +18 dB helps with the soft ones. At 0 dB nothing is held: with the volume
@@ -98,8 +99,9 @@ Settings switches between them; if one is missing, Settings names the files it n
 programs, and both are kept. A DAW project opens with the version it was saved with.
 
 v3.87C has a button for each of its setup ROMs: K2VX v5.00, v1.0, v1.2TS and v6.0. They count as versions of their own here,
-each with its own memory, and the first one there, in that order, is used at first. K2000 Reborn 1.1.0 and older had one memory
-for v3.87C; it goes to the setup ROM those versions used: K2VX v5.00 if it is in the folder, else v1.0, else v1.2TS. In the
+each with its own memory. v1.2TS is used at first when it is in the folder (the original K2000 base bank, programs 1–199
+including 127 `Touch Down`); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. K2000 Reborn 1.1.0 and older had
+one memory for v3.87C; it goes to v1.2TS when that setup ROM is present, else the first available in that order. In the
 standalone app the old files stay as they were.
 
 ## 5. Disks and files
@@ -118,6 +120,10 @@ To load (v3.87C):
 3. Press the soft button **Load**, choose a file with the wheel, press **OK**.
 4. Choose the bank, for example 200...299, press **OK**, then **Append** or **Fill**.
 5. Press **Program** and go to the bank: 2, 0, 0, Enter.
+
+For the K2VP presets, select K2VX v5.00 in Settings first, load `K2VPBASE.KRZ` the same way, and choose bank 200...299
+with **Append** or **Fill**. It fills programs 200–398 (200 `Cheeze`, 201 `Acoustic Piano`, … 398 `Default Program`),
+stored in v5.00's user memory.
 
 To save, put in a disk of your own (**New floppy** or **New hard disk** make formatted ones) and press **Save**. What the
 K2000 writes goes straight into the image file, so keep copies of images you care about. A disk can't be taken out while the K2000 writes on it. An image that is
