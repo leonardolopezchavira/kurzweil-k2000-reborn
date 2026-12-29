@@ -17,7 +17,7 @@
 #include "Drives.h"
 #include "app/host_clock.h"
 
-// v3.87C once for each setup ROM. v1.2TS is the default when it is there; then K2VX v5.00, v1.0, v6.0.
+// v3.87C once for each setup ROM, in the order in which version 1.2.0 and older chose. Now v1.2TS is the default (Processor.cpp).
 inline constexpr const char* kOsVersions[] = {"3.87C-VX", "3.87C-1.0", "3.87C-1.2TS", "3.87C-6.0", "1.0C"};
 inline constexpr const char* kOldName = "3.87C";  // up to version 1.1.0, whatever the setup ROM: one memory for v3.87C
 
@@ -95,6 +95,7 @@ private:
     void makeFactoryRam(k2::Roms roms, juce::String os);
     void look(const Found& found);            // which versions can run
     void adoptOld();                          // a memory of version 1.1.0 goes to one setup ROM, for good
+    juce::String usualOs() const;             // when there is no choice, or its ROMs are gone
     bool haveRoms(const juce::String& os);    // looks into the folder again; if not, note_ says what is missing
     juce::String projectNote() const;
     Packed packed();                          // of the machine now running

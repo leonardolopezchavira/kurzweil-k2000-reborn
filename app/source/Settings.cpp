@@ -131,10 +131,10 @@ void SettingsPage::paint(juce::Graphics& g) {
     line("Each of these five has its own memory.", 80, 248, 15, 0xfff2eddc);
     line("Power off and on. The memory stays.", 320, 281, 15, 0xfff2eddc);
     line("Back to the factory's memory.", 320, 321, 15, 0xfff2eddc);
-    line("Display", 640, 219, 15, 0xfff2eddc);
-    line("Level", 640, 264, 15, 0xfff2eddc);
+    line("Display", 660, 219, 15, 0xfff2eddc);
+    line("Level", 660, 264, 15, 0xfff2eddc);
     line("Of the mix. The peaks are held below full scale, except at 0 dB.", 740, 294, 15, 0xfff2eddc);
-    line("Color", 640, 327, 15, 0xfff2eddc);
+    line("Color", 660, 327, 15, 0xfff2eddc);
     line("Indigo as on the K2VX.", 940, 327, 15, 0xfff2eddc);
     line(processor_.isStandalone() ? "Audio and MIDI devices: the Options button at the top of the window. The memory is saved every minute and on closing."
                                    : "The K2000's memory and samples are saved in the DAW's project, and which disks are in the drives.", 80, 360, 15, 0xfff2eddc);

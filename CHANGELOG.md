@@ -5,6 +5,11 @@
 - Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
 - The macOS archive leaves out macOS's own file metadata, which some unzip programs left inside the app and the VST3, breaking
   their signatures.
+- Who used version 1.2.0 without choosing a setup ROM stays with the one it used, and its memory. Version 1.2.1 went to v1.2TS.
+- The v3.87C memory of version 1.1.0 and older, in a file or a DAW project, goes to the setup ROM that version used again: K2VX
+  v5.00 if it is there, else v1.0, else v1.2TS. One that 1.2.1 already gave to v1.2TS in the standalone app stays there.
+- Setup ROMs v1.2TS and K2000 + ROM can be in the ROM folder together: K2000 + ROM is used, and their halves are not mixed.
+- The guide tells about the K2000 + ROM files. The Windows build from GitHub contains the guide.
 
 ## 1.2.1
 

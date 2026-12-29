@@ -65,6 +65,12 @@ bool halveDump(std::vector<uint8_t>& dump) {
     return true;
 }
 
+size_t setupPair(const std::map<size_t, std::vector<uint8_t>>& hi, const std::map<size_t, std::vector<uint8_t>>& lo) {
+    for (auto it = hi.rbegin(); it != hi.rend(); ++it)
+        if (lo.count(it->first)) return it->first;
+    return 0;
+}
+
 std::vector<uint8_t>* romSlot(Roms& roms, const std::string& name, const std::string& os) {
     const std::string eng = os == "1.0C" ? "eng" : "eng387";
     const std::string setup = os == "3.87C-VX" ? "suvx" : os == "3.87C-1.0" ? "su1" : os == "3.87C-6.0" ? "su6" : "su";

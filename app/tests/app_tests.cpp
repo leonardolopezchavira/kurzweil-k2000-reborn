@@ -18,6 +18,12 @@ namespace {
 
 constexpr const char* kNew = "3.87C-1.2TS";
 
+// Which ROM a file is, whatever its name; empty: none.
+juce::String romIn(const juce::File& file) {
+    const char* name = k2::app::romName(readFile(file.getFullPathName().toStdString()));
+    return name ? name : "";
+}
+
 // Both OS versions with setup ROM v1.2TS; the other setup ROMs have tests of their own.
 const juce::File& bothRoms() {
     static const struct Copy {
@@ -25,8 +31,8 @@ const juce::File& bothRoms() {
         Copy() {
             dir.createDirectory();
             for (const auto& r : juce::File(K2_ROM_DIR).findChildFiles(juce::File::findFiles, false))
-                if (const auto n = r.getFileName(); !n.startsWith("su1") && !n.startsWith("su6") && !n.startsWith("suvx") && !n.startsWith("rm"))
-                    r.copyFileTo(dir.getChildFile(n));
+                if (const auto n = romIn(r); !n.startsWith("su1") && !n.startsWith("su6") && !n.startsWith("suvx") && !n.startsWith("rm"))
+                    r.copyFileTo(dir.getChildFile(r.getFileName()));  // by content: they can have any name
         }
         ~Copy() { dir.deleteRecursively(); }
     } copy;
@@ -131,16 +137,12 @@ bool waitUntil(const std::function<bool()>& done, int ms) {
 
 namespace {
 
-// A ROM folder with the files of one version only: of the setup ROMs v1.2TS, whatever else is in the ROM folder.
+// A ROM folder with the files of one version only.
 juce::File romsOf(const Folder& f, const juce::String& os) {
     const auto dir = f.dir.getChildFile("roms " + os);
     dir.createDirectory();
-    for (const auto& r : bothRoms().findChildFiles(juce::File::findFiles, false)) {
-        if (r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) continue;
-        const char* name = k2::app::romName(readFile(r.getFullPathName().toStdString()));
-        if (name && juce::String(name).startsWith("su") && !juce::String(name).startsWith("su_")) continue;
-        r.copyFileTo(dir.getChildFile(r.getFileName()));
-    }
+    for (const auto& r : bothRoms().findChildFiles(juce::File::findFiles, false))
+        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
     return dir;
 }
 void useRoms(const Folder& f, const juce::File& dir) {
@@ -1472,6 +1474,66 @@ TEST(app_memory_of_1_1_0) {
     K2Processor p(true);  // erased is erased
     p.prepareToPlay(48000, 480);
     CHECK(p.os() == kNew && number(p) == 1 && old.existsAsFile());
+}
+
+// v1.2TS is only for who has no memory yet: the others stay with the setup ROM that their version chose.
+TEST(app_update_keeps_the_setup_rom) {
+    if (noRoms()) return;
+    constexpr const char* kBefore = "3.87C-1.0";
+    Folder f;
+    const auto all = f.dir.getChildFile("all");
+    bothRoms().copyDirectoryTo(all);
+    int halves = 0;
+    for (const auto& r : juce::File(K2_ROM_DIR).findChildFiles(juce::File::findFiles, false))
+        if (romIn(r).startsWith("su1_")) halves += r.copyFileTo(all.getChildFile(r.getFileName()));
+    if (halves != 2) return std::puts("  skip: no setup ROM v1.0"), void();
+    useRoms(f, all);
+    const auto opens = [](K2Processor& p, const char* os, int program) {
+        p.prepareToPlay(48000, 480);
+        return waitUntil([&] { return started(p); }, 60000) && p.os() == os && std::atoi(chosen(p).c_str()) == program && p.message().isEmpty();
+    };
+    std::vector<uint8_t> mine;
+    juce::MemoryBlock project;
+    {
+        K2Processor p(false);
+        CHECK(opens(p, kNew, 1));
+        p.setOs(kBefore);
+        CHECK(waitUntil([&] { return p.os() == kBefore; }, 300000));
+        play(p, 150, {{0, juce::MidiMessage::programChange(1, 84)}});
+        p.withEngine([&](k2::app::Engine& e) { mine = e.ram(); });
+        const auto now = stateOf(p);
+        const auto xml = juce::AudioProcessor::getXmlFromBinary(now.getData(), int(now.getSize()));
+        while (auto* m = xml->getChildByName("MEMORY")) {
+            if (m->getStringAttribute("os") == kBefore) {
+                m->setAttribute("os", "3.87C");  // as 1.1.0 wrote it, and nothing else
+                break;
+            }
+            xml->removeChildElement(m, true);
+        }
+        juce::AudioProcessor::copyXmlToBinary(*xml, project);
+    }
+    {
+        K2Processor p(true);  // the very first start
+        CHECK(opens(p, kNew, 1));
+    }
+    {
+        write(f, "memory-3.87C-1.0.nv", mine);  // from 1.2.0; 1.2.1 has been here and left a memory for v1.2TS
+        K2Processor p(true), plugin(false);
+        CHECK(opens(p, kBefore, 84));
+        CHECK(opens(plugin, kNew, 1));
+        p.setOs(kNew);
+    }
+    {
+        K2Processor p(true);  // a choice counts more
+        CHECK(opens(p, kNew, 1));
+    }
+    for (const char* name : {"memory-3.87C-1.0.nv", "memory-3.87C-1.2TS.nv"}) f.dir.getChildFile(name).deleteFile();
+    useRoms(f, all);
+    write(f, "memory-3.87C.nv", mine);  // from 1.1.0
+    K2Processor plugin(false), p(true);
+    load(plugin, project);
+    CHECK(opens(plugin, kBefore, 84));
+    CHECK(opens(p, kBefore, 84));
 }
 
 // While the memory for one version is made, the other one is asked for, and that needs its own.

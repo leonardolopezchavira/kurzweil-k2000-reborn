@@ -18,10 +18,11 @@ jobs:
         shell: pwsh
         run: |
           $built = 'build-app\app\K2000Reborn_artefacts\Release'
-          New-Item -ItemType Directory dist | Out-Null
+          New-Item -ItemType Directory dist\docs | Out-Null
           Copy-Item "$built\Standalone\K2000 Reborn.exe" dist
           Copy-Item "$built\VST3\K2000 Reborn.vst3" dist -Recurse
           Copy-Item README.md, LICENSE, CHANGELOG.md dist
+          Copy-Item docs\guide.md, docs\panel.png dist\docs
       - uses: actions/upload-artifact@v4
         with:
           name: K2000-Reborn-windows
