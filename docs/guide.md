@@ -89,6 +89,7 @@ allow it: your ROM files or disks are there.
 - **Level**: raises the mix by 6, 12 or 18 dB and holds the peaks below full scale. The K2000's programs differ a lot in
   level, by up to 20 dB between two pads; +12 or +18 dB helps with the soft ones. At 0 dB nothing is held: with the volume
   fully up, the loudest passages go over full scale. Projects saved before this choice existed open at 0 dB.
+- **Color**: black, or indigo as on the K2VX, with a blue panel and a black wheel. The sound and the display stay the same.
 
 The volume starts at 80 %. The outputs A to D always carry the K2000's own level.
 

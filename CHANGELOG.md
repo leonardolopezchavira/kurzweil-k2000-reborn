@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
+
 ## 1.2.1
 
 - Setup ROM v1.2TS (the original K2000 base bank, programs 1–199 including 127 `Touch Down`) is used by default when its
