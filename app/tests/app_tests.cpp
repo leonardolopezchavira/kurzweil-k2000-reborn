@@ -9,6 +9,7 @@
 
 #include "Panel.h"
 #include "Processor.h"
+#include "app/rom_id.h"
 #include "check.h"
 #include "k2_firmware.h"
 #include "sample_file.h"
@@ -130,12 +131,16 @@ bool waitUntil(const std::function<bool()>& done, int ms) {
 
 namespace {
 
-// A ROM folder with the files of one version only.
+// A ROM folder with the files of one version only: of the setup ROMs v1.2TS, whatever else is in the ROM folder.
 juce::File romsOf(const Folder& f, const juce::String& os) {
     const auto dir = f.dir.getChildFile("roms " + os);
     dir.createDirectory();
-    for (const auto& r : bothRoms().findChildFiles(juce::File::findFiles, false))
-        if (!r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) r.copyFileTo(dir.getChildFile(r.getFileName()));
+    for (const auto& r : bothRoms().findChildFiles(juce::File::findFiles, false)) {
+        if (r.getFileName().startsWith(os == "1.0C" ? "eng387" : "eng_")) continue;
+        const char* name = k2::app::romName(readFile(r.getFullPathName().toStdString()));
+        if (name && juce::String(name).startsWith("su") && !juce::String(name).startsWith("su_")) continue;
+        r.copyFileTo(dir.getChildFile(r.getFileName()));
+    }
     return dir;
 }
 void useRoms(const Folder& f, const juce::File& dir) {
