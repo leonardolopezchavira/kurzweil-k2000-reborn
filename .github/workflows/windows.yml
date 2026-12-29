@@ -1,0 +1,30 @@
+name: Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          cmake -S . -B build-app -G "Visual Studio 17 2022" -A x64 -DK2_BUILD_APP=ON -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build-app --config Release --target K2000Reborn_Standalone K2000Reborn_VST3 -- -m
+      - name: Collect
+        shell: pwsh
+        run: |
+          $built = 'build-app\app\K2000Reborn_artefacts\Release'
+          New-Item -ItemType Directory dist\docs | Out-Null
+          Copy-Item "$built\Standalone\K2000 Reborn.exe" dist
+          Copy-Item "$built\VST3\K2000 Reborn.vst3" dist -Recurse
+          Copy-Item README.md, LICENSE, CHANGELOG.md dist
+          Copy-Item docs\guide.md, docs\panel.png dist\docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K2000-Reborn-windows
+          path: dist
+          if-no-files-found: error

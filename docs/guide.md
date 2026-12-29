@@ -16,6 +16,7 @@ example when it says what is missing. The last column is a name such dumps often
 | `eng387_lo` | Engine ROM, OS v3.87C, low half | 512 KB | `Kurzweil-Engine-387C-LO.dat` |
 | `su_hi` | Setup ROM v1.2TS, high half | 128 KB | `k2j-k2rj_su_hi__v12ts_5e89….u5` |
 | `su_lo` | Setup ROM v1.2TS, low half | 128 KB | `k2j-k2rj_su_lo__v12ts_2f52….u2` |
+| `su_hi`, `su_lo` | Setup ROM K2000 + ROM, in place of v1.2TS (see below) | 512 KB each | `K2000+ROM HI.BIN`, `K2000+ROM LO.BIN` |
 | `su6_hi`, `su6_lo` | Setup ROM v6.0 | 256 KB each | `K2VPhi,v,6,0.BIN`, `K2VPlo,v,6,0.BIN` |
 | `su1_hi`, `su1_lo` | Setup ROM v1.0 | 256 KB each | `ROM 1 - SETUP HI - 241A V1.0.bin`, `ROM 1 - SETUP LO - 6989 V1.0.bin` |
 | `suvx_hi`, `suvx_lo` | Setup ROM K2VX v5.00 | 512 KB each | `K2VX SETUP HI V 5.00 676D.BIN`, `K2VX SETUP LO V 5.00 5E13.BIN` |
@@ -36,14 +37,15 @@ example when it says what is missing. The last column is a name such dumps often
 
 The RM-1 and RM-2 chips are optional. Install all four chips of a module; a partial module is rejected. Without the expansion chips the base 1–199 programs work normally. If a Setup ROM lists programs for a module that is not fitted (for example K2VX v5.00 without RM-1/RM-2), those program numbers still appear, but layers that use the missing module are silent while layers using the base PCM still play. Use v1.2TS for a base-only installation (see below). The chips are recognized by content, not filename. The OS addresses the base PCM ROM in sample slot 0, RM-1 Orchestral in slot 4 and RM-2 Contemporary in slot 5; the OS's bank switch maps these to sample-memory banks 4, 6 and 7 (v1.0C knows the base ROM and slot 4 as bank 6; v3.87C adds slot 5 as bank 7). Each expansion chip is a 16-bit word-mode ROM whose dump holds little-endian words (low byte first).
 
-The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM, and the K2000 needs the Setup ROM version that matches the installed ROM blocks. Four Setup ROM versions are recognized; each half must come from the same version:
+The expansion chips hold sample data only. The programs and setups that use them come from the Setup ROM, and the K2000 needs the Setup ROM version that matches the installed ROM blocks. These Setup ROMs are recognized; each half must come from the same version:
 
 - **v1.2TS** (128 KB each): the base 199 programs only. With it the OS never reads the expansion chips and the program list stays at 1–199.
+- **K2000 + ROM** (512 KB each): v1.2TS unchanged, plus the programs and setups 600–999 of K2VX v5.00. No such chip was ever made; you build the two files from your own dumps of v1.2TS and K2VX v5.00, with Python: `python tools/build_k2000_plus_rom.py SU_HI SU_LO K2VX_HI K2VX_LO OUTFOLDER`, from the source code of K2000 Reborn. Then put them into the ROM folder. It takes the place of v1.2TS, with the same button and the same memory; with both in the folder, K2000 + ROM is used.
 - **v6.0** (256 KB each): 199 other base programs, from Acoustic Piano on.
 - **v1.0** (256 KB each): the base 199 programs plus the Orchestral 900–999 that use RM-1. Program 800 reads `Not Found`.
 - **K2VX v5.00** (512 KB each): the base programs plus 600–799, Contemporary 800–899 (needs RM-2) and Orchestral 900–999 (needs RM-1).
 
-With more than one complete pair in the folder, **Settings** has a button for each; see [OS versions](#4-os-versions). Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
+With more than one complete pair in the folder, **Settings** has a button for each (**K2000 + ROM** is v1.2TS, with or without the added programs, **VP + ROM** is K2VX v5.00); see [OS versions](#4-os-versions). The Setup versions do not share memories: switching Setup mounts that Setup's own memory and factory memory, so switching does not mix presets or samples. At the very first start v1.2TS is used when it is present (the original K2000 base bank, programs 1–199); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. Other Setup ROM versions are not recognized yet. Programs 800–899 play from sample slot 5 (bank 7), programs 900–999 from sample slot 4 (bank 6).
 
 One OS version is enough; with both you can switch:
 
@@ -82,8 +84,9 @@ allow it: your ROM files or disks are there.
 - **Keyboard** hides the keys, sliders, wheels and pedals, and shows them again. The drives stay, under the buttons.
 - Drag a corner to change the size.
 
-**Settings** has three more choices:
+**Settings** has these choices:
 
+- **OS** and **Setup**: the machine version, and under OS v3.87C the Setup ROM (see section 4).
 - **Display**: light (dark letters on pale blue) or dark (pale letters on blue, as on a K2500 with its light on).
 - **Level**: raises the mix by 6, 12 or 18 dB and holds the peaks below full scale. The K2000's programs differ a lot in
   level, by up to 20 dB between two pads; +12 or +18 dB helps with the soft ones. At 0 dB nothing is held: with the volume
@@ -98,10 +101,12 @@ One version is enough: K2000 Reborn runs the one whose ROMs are in the folder. W
 Settings switches between them; if one is missing, Settings names the files it needs. Each has its own memory with its own
 programs, and both are kept. A DAW project opens with the version it was saved with.
 
-v3.87C has a button for each of its setup ROMs: K2VX v5.00, v1.0, v1.2TS and v6.0. They count as versions of their own here,
-each with its own memory, and the first one there, in that order, is used at first. K2000 Reborn 1.1.0 and older had one memory
-for v3.87C and setup ROM v1.2TS; it goes to v1.2TS if that is in the folder, else to the first one there. (The original
-project's 1.1.0 used K2VX v5.00 first, then v1.0, then v1.2TS, and its 1.2.0 goes by that.) In the
+v3.87C has a button for each of its setup ROMs: **K2000 + ROM** (v1.2TS), **v6.0**, **v1.0** and **VP + ROM** (K2VX v5.00).
+They count as versions of their own here, each with its own memory. At the very first start v1.2TS is used when it is in the folder (the original K2000
+base bank, programs 1–199 including 127 `Touch Down`); if it is not there, K2VX v5.00 is used, then v1.0, then v6.0. The
+standalone app then stays with the setup ROM whose memory you have, until you choose another. K2000 Reborn 1.1.0 and older had
+one memory for v3.87C and setup ROM v1.2TS; it goes to v1.2TS if that is in the folder, else to the first one there. (The
+original project's 1.1.0 used K2VX v5.00 first, then v1.0, then v1.2TS, and its later versions go by that.) In the
 standalone app the old files stay as they were.
 
 ## 5. Disks and files
@@ -120,6 +125,10 @@ To load (v3.87C):
 3. Press the soft button **Load**, choose a file with the wheel, press **OK**.
 4. Choose the bank, for example 200...299, press **OK**, then **Append** or **Fill**.
 5. Press **Program** and go to the bank: 2, 0, 0, Enter.
+
+For the K2VP presets, select **VP + ROM** (K2VX v5.00) in Settings first, load `K2VPBASE.KRZ` the same way, and choose bank 200...299
+with **Append** or **Fill**. It fills programs 200–398 (200 `Cheeze`, 201 `Acoustic Piano`, … 398 `Default Program`),
+stored in v5.00's user memory.
 
 To save, put in a disk of your own (**New floppy** or **New hard disk** make formatted ones) and press **Save**. What the
 K2000 writes goes straight into the image file, so keep copies of images you care about. A disk can't be taken out while the K2000 writes on it. An image that is
