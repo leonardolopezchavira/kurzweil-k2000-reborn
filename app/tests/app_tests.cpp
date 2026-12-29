@@ -1517,7 +1517,7 @@ TEST(app_update_keeps_the_setup_rom) {
         CHECK(opens(p, kNew, 1));
     }
     {
-        write(f, "memory-3.87C-1.0.nv", mine);  // from 1.2.0; 1.2.1 has been here and left a memory for v1.2TS
+        write(f, "memory-3.87C-1.0.nv", mine);  // from 1.2.0; there is one for v1.2TS as well
         K2Processor p(true), plugin(false);
         CHECK(opens(p, kBefore, 84));
         CHECK(opens(plugin, kNew, 1));

@@ -1,26 +1,22 @@
 # Changelog
 
-## Unreleased
-
-- Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin alike.
-- The macOS archive leaves out macOS's own file metadata, which some unzip programs left inside the app and the VST3, breaking
-  their signatures.
-- Who used version 1.2.0 without choosing a setup ROM stays with the one it used, and its memory. Version 1.2.1 went to v1.2TS.
-- The v3.87C memory of version 1.1.0 and older, in a file or a DAW project, goes to the setup ROM that version used again: K2VX
-  v5.00 if it is there, else v1.0, else v1.2TS. One that 1.2.1 already gave to v1.2TS in the standalone app stays there.
-- Setup ROMs v1.2TS and K2000 + ROM can be in the ROM folder together: K2000 + ROM is used, and their halves are not mixed.
-- The guide tells about the K2000 + ROM files. The Windows build from GitHub contains the guide.
-
 ## 1.2.1
 
-- Setup ROM v1.2TS (the original K2000 base bank, programs 1–199 including 127 `Touch Down`) is used by default when its
-  pair is in the ROM folder. If v1.2TS is not there, K2VX v5.00 is used, then v1.0, then v6.0. Each Setup keeps its own
-  memory and factory memory, so switching does not mix presets or samples. The one v3.87C memory of version 1.1.0 and
-  older goes to v1.2TS when present, else the first setup ROM in that order.
+- Setup ROM v1.2TS (the original K2000 base bank, programs 1–199 including 127 `Touch Down`) is used at the very first start
+  when its pair is in the ROM folder. If v1.2TS is not there, K2VX v5.00 is used, then v1.0, then v6.0. Who already has a
+  memory from version 1.2.0 stays with the setup ROM it belongs to. Each Setup keeps its own memory and factory memory, so
+  switching does not mix presets or samples.
+- The setup ROM "K2000 + ROM" is recognized: v1.2TS plus the programs 600–999 of K2VX v5.00, built from your own dumps with
+  `tools/build_k2000_plus_rom.py` (see the guide). With v1.2TS in the folder too, K2000 + ROM is used.
 - Verified the K2VX v5.00 banks with RM-1 Orchestral and RM-2 Contemporary fitted: base 1–199, VX 600–799, Contemporary
   800–899 and Orchestral 900–999 all sound.
 - With K2VX v5.00 selected, K2VP presets (`K2VPBASE.KRZ`) load through Disk mode into user bank 200–398; all 199 VP
   programs were checked and sound.
+- Settings has a choice of color: black, as before, or indigo, as on the K2VX. It is remembered, for the app and the plugin
+  alike. From the fork by leonardolopezchavira.
+- The macOS archive leaves out macOS's own file metadata, which some unzip programs left inside the app and the VST3, breaking
+  their signatures. From the same fork.
+- The Windows build from GitHub contains the guide.
 
 ## 1.2.0
 
