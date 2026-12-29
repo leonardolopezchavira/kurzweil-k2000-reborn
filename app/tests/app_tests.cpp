@@ -773,6 +773,29 @@ TEST(app_panel_buttons) {
         for (const auto& b : Panel::items()) CHECK(&a == &b || !a.area().intersects(b.area()));
 }
 
+TEST(app_panel_indigo) {  // chosen on the settings page, seen at once, and remembered
+    Folder f(false);
+    K2Processor p(false);
+    const auto click = [](Panel& panel, const char* text) {
+        for (auto* c : panel.settingsPage().getChildren())
+            if (auto* b = dynamic_cast<juce::TextButton*>(c); b && b->getButtonText() == text) return b->onClick(), panel.timerCallback(), true;
+        return false;
+    };
+    const auto isIndigo = [](Panel& panel) {  // the case, below the panel and left of the volume
+        const auto c = painted(panel).getPixelAt(4, 400);
+        return c.getBlue() > c.getRed() + 40 && c.getBlue() > c.getGreen() + 40;
+    };
+    {
+        Panel panel(p);
+        CHECK(!isIndigo(panel));
+        CHECK(click(panel, "Indigo") && isIndigo(panel));
+    }
+    K2Processor other(false);
+    Panel again(other);
+    CHECK(isIndigo(again));
+    CHECK(click(again, "Black") && !isIndigo(again));
+}
+
 TEST(app_panel_arrows) {  // hollow for Chan/Bank, filled for the cursor, as on the real one
     Folder f(false);
     K2Processor p(false);
@@ -1013,6 +1036,19 @@ TEST(app_panel_screen) {
         juce::MemoryOutputStream png;
         juce::PNGImageFormat().writeImageToStream(painted(panel), png);
         dir.getChildFile("panel-" + juce::String(percent) + ".png").replaceWithData(png.getData(), png.getDataSize());
+    }
+    for (bool hidden : {false, true}) {  // the same in indigo, and without the keyboard
+        p.settings().setValue("indigo", true);
+        p.settings().setValue("hideKeyboard", hidden);
+        Panel other(p);
+        juce::MemoryOutputStream png;
+        juce::PNGImageFormat().writeImageToStream(painted(other), png);
+        dir.getChildFile(hidden ? "indigo-hidden.png" : "indigo.png").replaceWithData(png.getData(), png.getDataSize());
+        other.settingsPage().open();
+        juce::MemoryOutputStream page;
+        juce::PNGImageFormat().writeImageToStream(painted(other), page);
+        dir.getChildFile("indigo-settings.png").replaceWithData(page.getData(), page.getDataSize());
+        p.settings().setValue("indigo", false);
     }
     float level[2];
     for (int i : {0, 1}) {

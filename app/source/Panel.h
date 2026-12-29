@@ -62,6 +62,7 @@ private:
     k2::app::Picture picture_;
     juce::Image image_;
     bool dark_ = false;  // the display: light on blue
+    bool indigo_ = false;  // the case, as the K2VX's
     bool hidden_ = false;  // the keyboard, with the sliders, wheels and pedals
     juce::String message_;
     bool on_ = false;  // there is an engine
