@@ -12,7 +12,7 @@ This README tells you only about the changes in this fork. For all other informa
 
 ### macOS
 
-- The standalone app and the VST3 operate on a Mac with Apple Silicon (M1 or newer). macOS 11 or newer is necessary.
+- The standalone app, the VST3 and the Audio Unit operate on a Mac with Apple Silicon (M1 or newer). macOS 11 or newer is necessary.
 - The sound calculations give the same results on macOS as on Linux. We compared a sound file from the two systems, and the files were identical.
 - To do a right-click on the panel, you can hold the Control key and click.
 - The app keeps its memory and samples in `~/Library/Application Support/K2000 Reborn`.
@@ -34,7 +34,7 @@ Each version on the **Settings** page has a different memory. If you change the 
 ### Color of the panel
 
 - The panel can be black or indigo. The indigo panel looks like the Kurzweil K2VX.
-- To change the color, click **Settings**. Then click **Black** or **Indigo**. The app and the VST3 use the same color.
+- To change the color, click **Settings**. Then click **Black** or **Indigo**. The app and the plug-ins use the same color.
 
 ![The indigo panel](docs/panel-indigo.png)
 
@@ -77,7 +77,7 @@ The names of some buttons on the **Settings** page are different in each version
 Apple did not notarize this app. Thus, macOS stops the app until you do step 3.
 
 1. Download the ZIP file for macOS from the [Releases page](https://github.com/leonardolopezchavira/kurzweil-k2000-reborn/releases).
-2. Double-click the ZIP file. A folder with the app and the VST3 appears.
+2. Double-click the ZIP file. A folder with the app, the VST3 and the Audio Unit appears.
 3. Remove the macOS block from the folder:
    1. Open **Terminal**.
    2. Type `xattr -dr com.apple.quarantine ` with a space at the end.
@@ -85,7 +85,8 @@ Apple did not notarize this app. Thus, macOS stops the app until you do step 3.
    4. Push the Return key.
 4. To use the standalone app, drag **K2000 Reborn.app** to the **Applications** folder. Then double-click it.
 5. To use the VST3, copy **K2000 Reborn.vst3** to `~/Library/Audio/Plug-Ins/VST3`. Then scan for plug-ins in your DAW.
-6. Click **Settings**. Then click **Choose the ROM folder** and select the folder that contains your ROM files.
+6. To use the Audio Unit, for example in Logic Pro or GarageBand, copy **K2000 Reborn.component** to `~/Library/Audio/Plug-Ins/Components`. Then start your DAW again.
+7. Click **Settings**. Then click **Choose the ROM folder** and select the folder that contains your ROM files.
 
 If macOS asks for access to the folder with your ROM files or disk images, click **Allow**.
 
@@ -93,14 +94,14 @@ If macOS asks for access to the folder with your ROM files or disk images, click
 
 CMake and the Xcode command line tools are necessary. To install the command line tools, type `xcode-select --install` in Terminal.
 
-To build the app and the VST3, type these commands:
+To build the app and the plug-ins, type these commands:
 
 ```sh
 cmake -S . -B build-app -DCMAKE_BUILD_TYPE=Release -DK2_BUILD_APP=ON
 cmake --build build-app --parallel
 ```
 
-CMake puts the app and the VST3 in `build-app/app/K2000Reborn_artefacts/Release`. macOS does not stop an app that you build on your Mac.
+CMake puts the app and the plug-ins in `build-app/app/K2000Reborn_artefacts/Release`. macOS does not stop an app that you build on your Mac.
 
 To make the ZIP file for a release, type `tools/dist-mac.sh`.
 
