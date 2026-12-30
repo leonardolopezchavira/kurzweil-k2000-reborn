@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Three corrections of the sound engine, from K2VAST by leonardolopezchavira. The second and third follow recordings of a K2000 with
+OS v3.87:
+
+- Stereo samples play on both sides. Before, only the left side was heard.
+- Portamento is in tune when a glide reaches another key range of the keymap, for example in program 40, `JR's Lead`. Before, a
+  wrong extra note was heard.
+- The filter between the words of a sample has the response of the K2000's sample chip. Before, the highest treble was a little too bright.
+
 ## 1.2.1
 
 - Setup ROM v1.2TS (the original K2000 base bank, programs 1–199 including 127 `Touch Down`) is used at the very first start
