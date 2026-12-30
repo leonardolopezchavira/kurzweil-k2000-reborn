@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
-Three corrections of the sound engine, from K2VAST by leonardolopezchavira. The second and third follow recordings of a K2000 with
+Only in this fork. Three corrections of the sound engine, from K2VAST by leonardolopezchavira. The second and third follow recordings of a K2000 with
 OS v3.87:
 
 - Stereo samples play on both sides. Before, only the left side was heard.
