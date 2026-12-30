@@ -46,7 +46,7 @@ Each version on the **Settings** page has a different memory. If you change the 
 
 The names of some buttons on the **Settings** page are different in each version:
 
-| Version 1.1.0 | Version 1.2.0 | Version 1.2.1 |
+| Version 1.1.0 | Version 1.2.0 | Version 1.2.1 and newer |
 |---|---|---|
 | OS v3.87C | v1.2TS | K2000 + ROM |
 | v3.87C, setup 6.0 | v6.0 | v6.0 |
@@ -63,8 +63,11 @@ The names of some buttons on the **Settings** page are different in each version
 - The app finds the new ROM files in your ROM folder. It identifies a file by its contents, not by its name.
 - Some ROM files are larger than the ROM. They contain empty space or more than one copy of the data. The app can use these files.
 
-### Correction
+### Corrections of the sound
 
+- Stereo samples play on the two sides. Before version 1.2.2, you heard only the left side.
+- Portamento is in tune. Before version 1.2.2, some programs played an incorrect second note during the glide, for example program 40 (JR's Lead).
+- The highest treble of the samples is almost the same as on a real K2000. Before version 1.2.2, it was too bright.
 - The K2000 can play a sample in reverse from a point after the end of the sample. The initial program made no sound for these samples. Now you can hear them. Three drum programs of setup ROM v6.0 use this function on some keys.
 
 ## Installation on a Mac
