@@ -444,6 +444,15 @@ TEST(rom_id) {
     CHECK(!k2::app::romNeeded("rm1_1", "1.0C") && !k2::app::romNeeded("rm2_4", "1.0C"));
 }
 
+TEST(rom_id_setup_pair) {  // the halves of v1.2TS and of the larger K2000 + ROM are not mixed
+    const Bytes any(1);
+    CHECK_EQ(k2::app::setupPair({{0x20000, any}, {0x80000, any}}, {{0x20000, any}, {0x80000, any}}), size_t(0x80000));
+    CHECK_EQ(k2::app::setupPair({{0x20000, any}, {0x80000, any}}, {{0x20000, any}}), size_t(0x20000));
+    CHECK_EQ(k2::app::setupPair({{0x20000, any}}, {{0x20000, any}, {0x80000, any}}), size_t(0x20000));
+    CHECK_EQ(k2::app::setupPair({{0x80000, any}}, {{0x20000, any}}), size_t(0));
+    CHECK_EQ(k2::app::setupPair({}, {}), size_t(0));
+}
+
 TEST(rom_id_expansions_are_optional) {
     k2::Roms roms = loadRoms(K2_ROM_DIR);
     bool any = false;

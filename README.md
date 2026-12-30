@@ -2,7 +2,7 @@
 
 This repository is a fork of [K2000 Reborn](https://github.com/rommix0/kurzweil-k2000-reborn), an emulator of the Kurzweil K2000 synthesizer. This fork supplies a version for Mac computers with Apple Silicon.
 
-This fork contains all the changes of the initial project up to version 1.2.0. Version 1.2.0 of the initial project also contains the changes that started in this fork: the macOS build, setup ROM v6.0, the larger ROM files and the correction for samples in reverse.
+This fork contains all the changes of the initial project up to version 1.2.1. Version 1.2.1 of the initial project also contains the changes that started in this fork: the macOS build, setup ROM v6.0, the larger ROM files, the correction for samples in reverse and the indigo panel.
 
 This README tells you only about the changes in this fork. For all other information, refer to the [README of the initial project](https://github.com/rommix0/kurzweil-k2000-reborn#readme) and to the [guide](docs/guide.md).
 
@@ -27,7 +27,7 @@ This README tells you only about the changes in this fork. For all other informa
 
 - OS v3.87C can use the Orchestral and Contemporary sound ROMs. Setup ROM K2VX v5 is also necessary.
 - These ROMs add 400 programs. Their numbers are 600 thru 999. Programs 1 thru 199 are the programs of setup ROM v6.0.
-- To use these sounds, click **K2VX v5.00** on the **Settings** page.
+- To use these sounds, click **VP + ROM** on the **Settings** page. This is the button for setup ROM K2VX v5.00.
 
 Each version on the **Settings** page has a different memory. If you change the version, the app keeps the data of the other versions.
 
@@ -38,9 +38,24 @@ Each version on the **Settings** page has a different memory. If you change the 
 
 ![The indigo panel](docs/panel-indigo.png)
 
+### Icon
+
+- The app has a new icon. It looks like the letters on the Kurzweil K2VX.
+
+### Names of the buttons
+
+The names of some buttons on the **Settings** page are different in each version:
+
+| Version 1.1.0 | Version 1.2.0 | Version 1.2.1 |
+|---|---|---|
+| OS v3.87C | v1.2TS | K2000 + ROM |
+| v3.87C, setup 6.0 | v6.0 | v6.0 |
+| v3.87C, Orch. + Contemp. | K2VX v5.00 | VP + ROM |
+
+- The **K2000 + ROM** button operates with setup ROM v1.2TS. It also operates with a setup ROM that has the programs 600 thru 999 in addition. The [guide](docs/guide.md#1-rom-files) tells you how to make this setup ROM from your ROM files.
+
 ### Memory from version 1.1.0 of this fork
 
-- The names of the buttons on the **Settings** page are different from version 1.1.0. **OS v3.87C** is now **v1.2TS**, **v3.87C, setup 6.0** is now **v6.0**, and **v3.87C, Orch. + Contemp.** is now **K2VX v5.00**.
 - The app finds the memory and the samples of version 1.1.0 and uses them with the correct button. This is also true for the projects of your DAW.
 
 ### ROM files
