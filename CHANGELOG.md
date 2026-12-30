@@ -1,5 +1,11 @@
 # Changelog
 
+## Next version
+
+Only in this fork:
+
+- On macOS there is also an Audio Unit, for DAWs that do not load a VST3, such as Logic Pro and GarageBand.
+
 ## 1.2.2
 
 Only in this fork. Three corrections of the sound engine, from K2VAST by leonardolopezchavira. The second and third follow recordings of a K2000 with
